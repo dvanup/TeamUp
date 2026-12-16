@@ -17,7 +17,8 @@ def _setup():
     return True
 
 
-_setup()
+with st.spinner("Connecting to TeamUp database..."):
+    _setup()
 
 SKILLS = ["Python", "Java", "C/C++", "JavaScript", "HTML/CSS", "React", "SQL", "Machine Learning",
           "Data Analysis", "UI/UX Design", "Graphic Design", "Video Editing", "Presentation",
@@ -238,9 +239,12 @@ def apply_form(g, user, key):
             if not split_skills(skills): errs.append("Add at least one skill.")
             if len(msg.strip()) < 20: errs.append("Tell the leader a bit more (at least 20 characters).")
             if errors_or(errs):
-                if db.apply(g["id"], user["id"], name.strip(), clean_phone(phone), year, branch.strip(),
-                            skills, msg.strip()):
-                    flash("Application sent.")
+                with st.spinner("Sending your application..."):
+                    sent = db.apply(g["id"], user["id"], name.strip(), clean_phone(phone), year, branch.strip(),
+                                    skills, msg.strip())
+                if sent:
+                    flash("Success! Your application has been sent.")
+                    go("Join groups")
                     st.rerun()
                 else:
                     st.error("You have already applied to this group.")
@@ -402,9 +406,15 @@ def event_form(u, mode):
             if len(info.strip()) < 20: errs.append("Add a few more details (at least 20 characters).")
             if link.strip() and not re.match(r"https?://\S+$", link.strip()): errs.append("The link must start with http:// or https://")
             if errors_or(errs):
-                db.add_event(title.strip(), kind, day.isoformat(), venue.strip(), info.strip(), link.strip(),
-                             photo, "posted" if mode == "post" else "requested", None if mode == "post" else u["id"])
-                flash("Event posted." if mode == "post" else "Request sent to the leader.")
+                with st.spinner("Publishing event..." if mode == "post" else "Sending request..."):
+                    db.add_event(title.strip(), kind, day.isoformat(), venue.strip(), info.strip(), link.strip(),
+                                 photo, "posted" if mode == "post" else "requested", None if mode == "post" else u["id"])
+                if mode == "post":
+                    flash("Success! Your event has been published.")
+                    go("All events")
+                else:
+                    flash("Success! Your event request has been sent to the leader.")
+                    go("Explore events")
                 st.rerun()
 
 
@@ -428,8 +438,9 @@ def create_group_page(u):
             if not split_skills(skills): errs.append("Add at least one required skill.")
             if not clean_phone(phone): errs.append("Enter a valid 10-digit mobile number.")
             if errors_or(errs):
-                db.create_group(u["id"], title.strip(), kind, info.strip(), skills, size, clean_phone(phone), photo)
-                flash("Group created. Applications will appear under My groups.")
+                with st.spinner("Creating your group..."):
+                    db.create_group(u["id"], title.strip(), kind, info.strip(), skills, size, clean_phone(phone), photo)
+                flash("Success! Your group has been created. You can manage it under My groups.")
                 go("My groups")
                 st.rerun()
 

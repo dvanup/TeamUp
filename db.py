@@ -57,10 +57,49 @@ CREATE TABLE IF NOT EXISTS applications(
 """
 
 
+class _PooledConnection:
+    """Small adapter: closing a query returns its connection to the pool."""
+    def __init__(self, pool, conn):
+        self._pool, self._conn = pool, conn
+        self._returned = False
+
+    def __getattr__(self, name):
+        return getattr(self._conn, name)
+
+    def close(self):
+        if not self._returned:
+            self._returned = True
+            self._pool.putconn(self._conn)
+
+    def __enter__(self):
+        self._conn.__enter__()
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        return self._conn.__exit__(exc_type, exc, tb)
+
+
 def _connect():
     if PG:
-        import psycopg2.extras
-        return psycopg2.connect(DATABASE_URL, cursor_factory=psycopg2.extras.RealDictCursor)
+        # Streamlit reruns the script often. Reusing a small pool avoids a fresh
+        # network/TLS/database handshake for every SELECT and INSERT.
+        try:
+            import streamlit as st
+            from psycopg2.pool import ThreadedConnectionPool
+            @st.cache_resource
+            def _pool(url):
+                import psycopg2.extras
+                return ThreadedConnectionPool(
+                    1, 8, url, cursor_factory=psycopg2.extras.RealDictCursor,
+                    connect_timeout=10, keepalives=1, keepalives_idle=30,
+                    keepalives_interval=10, keepalives_count=3
+                )
+            pool = _pool(DATABASE_URL)
+            return _PooledConnection(pool, pool.getconn())
+        except Exception:
+            import psycopg2.extras
+            return psycopg2.connect(DATABASE_URL, cursor_factory=psycopg2.extras.RealDictCursor,
+                                    connect_timeout=10)
     c = sqlite3.connect(DB_PATH)
     c.row_factory = sqlite3.Row
     c.execute("PRAGMA foreign_keys=ON")

@@ -31,3 +31,6 @@ Set `LEADER_CODE` in Streamlit Community Cloud → App settings → Secrets. On 
 
 ### Appearance
 Use the Dark mode toggle at the top of the sign-in page or in the signed-in sidebar to switch themes.
+
+
+Performance update: PostgreSQL connections are reused through a small connection pool. Successful event posts, event requests, group creation, and group applications display a confirmation and navigate to the relevant page.
