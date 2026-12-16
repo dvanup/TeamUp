@@ -1,0 +1,3 @@
+streamlit>=1.40
+Pillow
+psycopg2-binary
