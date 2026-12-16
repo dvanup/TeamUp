@@ -24,3 +24,10 @@ using your LEADER_CODE. Local runs without DATABASE_URL keep using the SQLite fi
 The sign-up page shows no leader option. Leaders open the private sign-up link
 `http://localhost:8501/?leader=1` (online: `https://yourapp.streamlit.app/?leader=1`),
 sign up, and enter the LEADER_CODE. Only share that link with real leaders.
+
+
+### Team leader registration
+Set `LEADER_CODE` in Streamlit Community Cloud → App settings → Secrets. On the Sign up tab, enable “Register this account as a team leader” and enter that private code. Existing student and leader accounts use the same Log in form.
+
+### Appearance
+Use the Dark mode toggle at the top of the sign-in page or in the signed-in sidebar to switch themes.

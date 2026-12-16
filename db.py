@@ -25,7 +25,7 @@ def _secret(name, default=None):
 
 DATABASE_URL = _secret("DATABASE_URL")  # set -> hosted Postgres; empty -> local SQLite file
 PG = bool(DATABASE_URL)
-LEADER_CODE = _secret("LEADER_CODE", "LEAD2027")  # set your own in secrets before sharing
+LEADER_CODE = _secret("LEADER_CODE", "")  # configure a private value in Streamlit Secrets before enabling leader signup
 
 try:
     import psycopg2

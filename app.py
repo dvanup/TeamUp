@@ -27,7 +27,13 @@ GROUP_KINDS = ["Mini-project", "Hackathon", "Competition", "Research / Paper", "
 EVENT_KINDS = ["Hackathon", "Competition", "Workshop", "Seminar", "Cultural / Fest", "Other"]
 
 from pathlib import Path
-st.markdown("<style>" + (Path(__file__).parent / "style.css").read_text() + "</style>", unsafe_allow_html=True)
+
+# Theme preference is stored per browser session and survives Streamlit reruns.
+st.session_state.setdefault("dark_mode", False)
+_theme_css = (Path(__file__).parent / "style.css").read_text()
+if st.session_state["dark_mode"]:
+    _theme_css += "\n" + (Path(__file__).parent / "dark_theme.css").read_text()
+st.markdown("<style>" + _theme_css + "</style>", unsafe_allow_html=True)
 
 
 # ---------------- helpers ----------------
@@ -242,6 +248,10 @@ def apply_form(g, user, key):
 
 # ---------------- logged-out pages ----------------
 def landing():
+    # Keep the appearance control visible before login as well.
+    _spacer, _theme_col = st.columns([8, 1])
+    with _theme_col:
+        st.toggle("Dark mode", key="dark_mode", help="Switch between light and dark appearance")
     left, right = st.columns([1.15, 1], gap="large")
     with left:
         st.markdown("""<div class="hero"><span class="eyebrow">✨ Built for college teams</span>
@@ -254,6 +264,7 @@ def landing():
         with st.container(border=True, key="card_auth"):
             t_login, t_signup = st.tabs(["Log in", "Sign up"])
             with t_login:
+                st.caption("Students and registered team leaders can use the same login form.")
                 with st.form("login"):
                     email = st.text_input("Email")
                     pw = st.text_input("Password", type="password")
@@ -299,9 +310,9 @@ def signup_form():
         year = c3.selectbox("Year *", YEARS)
         branch = c4.text_input("Branch / department *", placeholder="e.g. CSE")
         skills = skills_input("Your skills *", "su_skills")
-        # The leader code box only appears on the private link  <site>/?leader=1
-        code = (st.text_input("Leader access code", type="password")
-                if st.query_params.get("leader") == "1" else "")
+        # Leader registration is explicit and protected by the private code.
+        is_leader = st.checkbox("Register this account as a team leader", value=st.query_params.get("leader") == "1")
+        code = st.text_input("Leader access code *", type="password", help="Required only for team-leader registration") if is_leader else ""
         if st.form_submit_button("Create account", type="primary"):
             errs = []
             if len(name.strip()) < 2: errs.append("Enter your full name.")
@@ -310,9 +321,12 @@ def signup_form():
             if pw != pw2: errs.append("Passwords do not match.")
             if not branch.strip(): errs.append("Enter your branch.")
             if not split_skills(skills): errs.append("Add at least one skill.")
-            if code and code != db.LEADER_CODE: errs.append("Leader access code is wrong.")
+            if is_leader and not db.LEADER_CODE:
+                errs.append("Leader registration is not configured yet. Ask the app administrator to set LEADER_CODE in Streamlit Secrets.")
+            elif is_leader and code != db.LEADER_CODE:
+                errs.append("Leader access code is incorrect.")
             if errors_or(errs):
-                uid = db.create_user(name.strip(), email.strip(), pw, "leader" if code else "student",
+                uid = db.create_user(name.strip(), email.strip(), pw, "leader" if is_leader else "student",
                                      year, branch.strip(), skills)
                 if uid:
                     st.session_state.pop("page", None)
@@ -573,6 +587,7 @@ def set_page(p):
 
 with st.sidebar:
     st.markdown('<div class="brand">Team<span>Up</span></div>', unsafe_allow_html=True)
+    st.toggle("Dark mode", key="dark_mode", help="Switch between light and dark appearance")
     st.markdown(f'<div class="me"><span class="av">{html.escape(user["name"][:1].upper())}</span>'
                 f'<div><b>{html.escape(user["name"])}</b><br><small>{user["role"].title()}</small></div></div>',
                 unsafe_allow_html=True)

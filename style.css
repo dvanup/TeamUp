@@ -130,3 +130,13 @@ button[data-baseweb="tab"]{font-weight:700}
   opacity: .48 !important;
   cursor: not-allowed !important;
 }
+
+/* Final light-mode contrast fixes for login, tabs, labels and form controls. */
+.stApp, .stApp [data-testid="stMarkdownContainer"], .stApp [data-testid="stMarkdownContainer"] p,
+.stApp [data-testid="stWidgetLabel"], .stApp [data-testid="stWidgetLabel"] p,
+.stApp label, .stApp [data-testid="stCaptionContainer"] { color: #25283d !important; }
+.stApp [data-testid="stTabs"] button[role="tab"] { color: #454963 !important; opacity: 1 !important; }
+.stApp [data-testid="stTabs"] button[role="tab"][aria-selected="true"] { color: #5b4bff !important; }
+.stApp input, .stApp textarea { color: #25283d !important; background: #ffffff !important; }
+.stApp input::placeholder, .stApp textarea::placeholder { color: #73788f !important; opacity: 1 !important; }
+.stApp [data-testid="stForm"] { background: #ffffff !important; }
