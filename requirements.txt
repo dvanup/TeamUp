@@ -1,3 +1,3 @@
-streamlit>=1.40
-Pillow
-psycopg2-binary
+streamlit>=1.49
+Pillow>=9.0
+psycopg2-binary>=2.9.9

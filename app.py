@@ -20,6 +20,13 @@ def _setup():
 with st.spinner("Connecting to TeamUp database..."):
     _setup()
 
+
+@st.cache_data(ttl=30, show_spinner=False)
+def public_events():
+    """Short-lived cache for the public posted-event feed only."""
+    return db.events("posted")
+
+
 SKILLS = ["Python", "Java", "C/C++", "JavaScript", "HTML/CSS", "React", "SQL", "Machine Learning",
           "Data Analysis", "UI/UX Design", "Graphic Design", "Video Editing", "Presentation",
           "Public Speaking", "Content Writing", "Project Management", "Electronics/IoT", "Research"]
@@ -43,6 +50,11 @@ def flash(msg):
 
 
 def go(page):
+    current = st.session_state.get("page", "Dashboard")
+    if page != current:
+        history = st.session_state.setdefault("_page_history", [])
+        history.append(current)
+        st.session_state["_page_history"] = history[-20:]
     st.session_state["_goto"] = page  # applied before the menu is drawn
 
 
@@ -150,8 +162,10 @@ def photo_size(data: bytes):
 
 @st.dialog("Photo preview", width="large")
 def show_full_photo(data, title):
-    """Show the original uploaded photo at a useful size without cropping it."""
+    """Show the original uploaded photo without cropping it; dialog also has a close action."""
     st.image(bytes(data), caption=title, use_container_width=True)
+    if st.button("Close photo", key="close_full_photo", use_container_width=True):
+        st.rerun()
 
 
 def photo_block(data, key, title="?"):
@@ -188,12 +202,14 @@ def event_card(e, user=None, key="e"):
             if user and user["role"] == "leader" and e["status"] == "posted":
                 if st.button("Remove event", key=f"{key}_rm{e['id']}"):
                     db.set_event_status(e["id"], "deleted")
+                    public_events.clear()
                     flash("Event removed.")
                     st.rerun()
 
 
 def group_card(g, user, key="g"):
-    my = db.row("SELECT * FROM applications WHERE group_id=? AND user_id=?", (g["id"], user["id"]))
+    my_status = g["my_status"] if "my_status" in g.keys() else None
+    my = {"status": my_status} if my_status else None
     with st.container(border=True, key=f"card_{key}_{g['id']}"):
         c1, c2 = st.columns([1, 3])
         with c1:
@@ -295,7 +311,7 @@ def landing():
         col.markdown(f'<div class="step"><div class="n">{n}</div><div><b>{h}</b><br><span style="color:#6a7194">{p}</span></div></div>',
                      unsafe_allow_html=True)
     section("Upcoming events", "Open to everyone")
-    evs = db.events()[:3]
+    evs = public_events()[:3]
     for e in evs:
         event_card(e, key="land")
     if not evs:
@@ -348,7 +364,7 @@ def student_dashboard(u):
     m[0].metric("My groups", len(mine))
     m[1].metric("Applications to review", sum(g["pending"] for g in mine))
     m[2].metric("Applications sent", len(sent))
-    m[3].metric("Upcoming events", len(db.events()))
+    m[3].metric("Upcoming events", len(public_events()))
     q1, q2, q3 = st.columns(3)
     q1.button("Create a group", on_click=go, args=("Create group",), use_container_width=True)
     q2.button("Find a group", on_click=go, args=("Join groups",), use_container_width=True)
@@ -380,7 +396,7 @@ def student_dashboard(u):
 
 def student_events(u):
     st.title("Explore events")
-    evs = db.events()
+    evs = public_events()
     for e in evs:
         event_card(e, key="ev")
     if not evs:
@@ -411,7 +427,7 @@ def event_form(u, mode):
                                  photo, "posted" if mode == "post" else "requested", None if mode == "post" else u["id"])
                 if mode == "post":
                     flash("Success! Your event has been published.")
-                    go("All events")
+                    go("Events")
                 else:
                     flash("Success! Your event request has been sent to the leader.")
                     go("Explore events")
@@ -448,7 +464,7 @@ def create_group_page(u):
 def join_page(u):
     st.title("Join a group")
     q = st.text_input("Search by name or skill", placeholder="e.g. Python")
-    groups = [g for g in db.open_groups(u["id"]) if q.lower() in (g["title"] + g["skills"] + (g["kind"] or "")).lower()]
+    groups = db.open_groups(u["id"], search=q)
     groups.sort(key=lambda g: -match(g["skills"], u["skills"]))
     for g in groups:
         group_card(g, u, key="join")
@@ -531,13 +547,13 @@ def leader_dashboard(u):
     q1.button("Post an event", on_click=go, args=("Post event",), use_container_width=True)
     q2.button("Review requests", on_click=go, args=("Event requests",), use_container_width=True)
     section("Your events")
-    for e in db.events():
+    for e in public_events():
         event_card(e, u, key="ld")
 
 
 def leader_events(u):
     st.title("All events")
-    for e in db.events():
+    for e in public_events():
         event_card(e, u, key="le")
 
 
@@ -556,10 +572,12 @@ def leader_requests(u):
                 b1, b2, _ = st.columns([1, 1, 3])
                 if b1.button("Post it", key=f"rqp{e['id']}", type="primary"):
                     db.set_event_status(e["id"], "posted")
+                    public_events.clear()
                     flash("Event posted.")
                     st.rerun()
                 if b2.button("Reject", key=f"rqr{e['id']}"):
                     db.set_event_status(e["id"], "deleted")
+                    public_events.clear()
                     flash("Request rejected.")
                     st.rerun()
     if not reqs:
@@ -567,6 +585,27 @@ def leader_requests(u):
 
 
 # ---------------- router
+def set_page(p):
+    current = st.session_state.get("page", "Dashboard")
+    if p != current:
+        history = st.session_state.setdefault("_page_history", [])
+        history.append(current)
+        st.session_state["_page_history"] = history[-20:]
+    st.session_state["page"] = p
+
+
+def go_back():
+    history = st.session_state.get("_page_history", [])
+    destination = history.pop() if history else "Dashboard"
+    st.session_state["_page_history"] = history
+    st.session_state["page"] = destination
+
+
+def logout():
+    for key in ("uid", "page", "_page_history", "_goto"):
+        st.session_state.pop(key, None)
+
+
 uid = st.session_state.get("uid")
 user = db.get_user(uid) if uid else None
 if not user:
@@ -591,10 +630,22 @@ choice = st.session_state.get("page")
 if choice not in pages:
     choice = "Dashboard"
 
-
-def set_page(p):
-    st.session_state["page"] = p
-
+# Streamlit collapses its sidebar automatically on many phone widths. Keep a
+# persistent in-page navigation entry point and logout action on every route.
+with st.container(key="teamup_top_nav"):
+    nav_back, nav_home, nav_menu, nav_logout = st.columns([1, 1, 1.25, 1])
+    with nav_back:
+        st.button("← Back", key="top_back", on_click=go_back, use_container_width=True)
+    with nav_home:
+        st.button("⌂ Home", key="top_home", on_click=go, args=("Dashboard",), use_container_width=True)
+    with nav_menu:
+        with st.popover("☰ Menu", use_container_width=True):
+            st.markdown("**TeamUp navigation**")
+            for p in pages:
+                st.button(f"{ICONS[p]}  {p}", key=f"top_nav_{p}", use_container_width=True,
+                          on_click=set_page, args=(p,))
+    with nav_logout:
+        st.button("Log out", key="top_logout", on_click=logout, use_container_width=True)
 
 with st.sidebar:
     st.markdown('<div class="brand">Team<span>Up</span></div>', unsafe_allow_html=True)
@@ -606,10 +657,7 @@ with st.sidebar:
         st.button(f"{ICONS[p]}  {p}", key=f"nav_{p}", use_container_width=True,
                   type="primary" if p == choice else "secondary", on_click=set_page, args=(p,))
     st.divider()
-    if st.button("🚪  Log out", use_container_width=True):
-        st.session_state.pop("uid", None)
-        st.session_state.pop("page", None)
-        st.rerun()
+    st.button("🚪  Log out", use_container_width=True, on_click=logout)
 if msg := st.session_state.pop("flash", None):
     st.success(msg)
 pages[choice](user)

@@ -140,3 +140,58 @@ button[data-baseweb="tab"]{font-weight:700}
 .stApp input, .stApp textarea { color: #25283d !important; background: #ffffff !important; }
 .stApp input::placeholder, .stApp textarea::placeholder { color: #73788f !important; opacity: 1 !important; }
 .stApp [data-testid="stForm"] { background: #ffffff !important; }
+
+
+/* TeamUp responsive pass: persistent in-page nav complements Streamlit's
+   collapsible sidebar on Android and narrow tablet screens. */
+html, body, [data-testid="stAppViewContainer"], .stApp { max-width:100%; overflow-x:hidden; }
+.block-container { width:100%; max-width:1080px; padding-left:clamp(.75rem,3vw,2rem); padding-right:clamp(.75rem,3vw,2rem); }
+[data-testid="stImage"] img { max-width:100%; height:auto; object-fit:contain; }
+[data-testid="stImage"] button,
+[data-testid="stImage"] [data-testid="stToolbar"],
+[data-testid="stImage"] [data-testid="stImageToolbar"] { display:none!important; }
+[data-testid="stDialog"] { max-width:calc(100vw - 1rem)!important; }
+[data-testid="stDialog"] [data-testid="stImage"] img { max-height:72vh!important; width:auto!important; max-width:100%!important; object-fit:contain!important; margin-inline:auto; }
+[data-testid="stPopover"] { max-width:calc(100vw - 1rem); }
+.stButton>button,.stFormSubmitButton>button { min-height:2.75rem; white-space:normal; }
+[data-testid="stDataFrame"],[data-testid="stTable"] { max-width:100%; overflow-x:auto; }
+[data-testid="stFileUploaderDropzone"] { min-height:6rem; }
+[data-testid="stForm"] { padding:clamp(.8rem,2.5vw,1.2rem); }
+[data-testid="stHorizontalBlock"] { gap:clamp(.45rem,1.5vw,1rem); }
+@media (max-width: 760px) {
+  .block-container { padding-top:.6rem!important; padding-bottom:2rem!important; }
+  h1 { font-size:1.65rem!important; line-height:1.2!important; }
+  h2 { font-size:1.35rem!important; }
+  h3 { font-size:1.15rem!important; }
+  .banner { padding:1.15rem!important; border-radius:18px!important; }
+  .banner h2 { font-size:1.4rem!important; }
+  .hero p { font-size:1rem!important; }
+  [data-testid="stHorizontalBlock"] { flex-wrap:wrap!important; }
+  [data-testid="stHorizontalBlock"] > [data-testid="column"] { min-width:min(100%, 250px)!important; flex:1 1 100%!important; }
+  [data-testid="stMetric"] { padding:.8rem!important; }
+  [data-testid="stMetricValue"] { font-size:1.35rem!important; }
+  [data-testid="stTabs"] [role="tab"] { padding:.45rem .55rem!important; font-size:.88rem!important; }
+  [data-testid="stSidebar"] { min-width:min(85vw, 19rem)!important; }
+  [data-testid="stDialog"] { width:calc(100vw - 1rem)!important; max-width:calc(100vw - 1rem)!important; }
+  [data-testid="stDialog"] [data-testid="stImage"] img { max-height:65vh!important; }
+  [data-testid="stForm"] { padding:.8rem!important; }
+  [data-testid="stPopover"] { width:min(92vw, 24rem)!important; }
+  .mini { transform:none!important; max-width:100%; }
+}
+@media (max-width: 420px) {
+  .block-container { padding-left:.65rem!important; padding-right:.65rem!important; }
+  .stButton>button,.stFormSubmitButton>button { padding:.5rem .6rem!important; font-size:.88rem!important; }
+  [data-testid="stTabs"] [role="tab"] { font-size:.8rem!important; }
+}
+
+@media (max-width:760px) {
+  [class*="st-key-teamup_top_nav"] [data-testid="stHorizontalBlock"] {
+    display:flex!important; flex-wrap:nowrap!important; gap:.25rem!important;
+  }
+  [class*="st-key-teamup_top_nav"] [data-testid="stHorizontalBlock"] > [data-testid="column"] {
+    min-width:0!important; flex:1 1 0!important; width:0!important;
+  }
+  [class*="st-key-teamup_top_nav"] .stButton>button {
+    padding:.42rem .25rem!important; font-size:.78rem!important; min-height:2.5rem!important;
+  }
+}

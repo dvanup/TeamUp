@@ -25,3 +25,11 @@
 [data-testid="stSidebar"] .stButton > button:enabled { background: transparent !important; color: #f0f2ff !important; }
 [data-testid="stSidebar"] .stButton > button[kind="primary"]:enabled { background: rgba(255,255,255,.2) !important; }
 .stApp [data-testid="stFileUploaderDropzone"] { background: #20243a !important; border-color: #555d83 !important; }
+
+/* Responsive dark-mode contrast and image/dialog surfaces. */
+.stApp [data-testid="stDialog"], .stApp [data-testid="stPopoverBody"] {
+  background:#20243a!important; color:#edf0ff!important;
+}
+.stApp [data-testid="stDialog"] button { color:#edf0ff!important; }
+.stApp [data-testid="stImage"] img { background:#171b2d!important; }
+.stApp [data-testid="stDataFrame"], .stApp [data-testid="stTable"] { color:#edf0ff!important; }

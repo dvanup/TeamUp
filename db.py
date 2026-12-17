@@ -56,6 +56,14 @@ CREATE TABLE IF NOT EXISTS applications(
   created TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(group_id, user_id));
 """
 
+# Additive indexes only: safe for existing Neon and SQLite databases.
+INDEXES = (
+    "CREATE INDEX IF NOT EXISTS idx_events_status_date ON events(status, date)",
+    "CREATE INDEX IF NOT EXISTS idx_groups_owner_created ON groups(owner_id, created)",
+    "CREATE INDEX IF NOT EXISTS idx_applications_group_status ON applications(group_id, status)",
+    "CREATE INDEX IF NOT EXISTS idx_applications_user_created ON applications(user_id, created)",
+)
+
 
 class _PooledConnection:
     """Small adapter: closing a query returns its connection to the pool."""
@@ -69,6 +77,14 @@ class _PooledConnection:
     def close(self):
         if not self._returned:
             self._returned = True
+            try:
+                self._conn.rollback()
+            except Exception:
+                try:
+                    self._pool.putconn(self._conn, close=True)
+                except Exception:
+                    pass
+                return
             self._pool.putconn(self._conn)
 
     def __enter__(self):
@@ -81,30 +97,35 @@ class _PooledConnection:
 
 def _connect():
     if PG:
-        # Streamlit reruns the script often. Reusing a small pool avoids a fresh
-        # network/TLS/database handshake for every SELECT and INSERT.
+        import psycopg2
+        import psycopg2.extras
         try:
             import streamlit as st
             from psycopg2.pool import ThreadedConnectionPool
+
             @st.cache_resource
             def _pool(url):
-                import psycopg2.extras
                 return ThreadedConnectionPool(
                     1, 8, url, cursor_factory=psycopg2.extras.RealDictCursor,
-                    connect_timeout=10, keepalives=1, keepalives_idle=30,
+                    connect_timeout=8, keepalives=1, keepalives_idle=30,
                     keepalives_interval=10, keepalives_count=3
                 )
+
             pool = _pool(DATABASE_URL)
-            return _PooledConnection(pool, pool.getconn())
+            try:
+                return _PooledConnection(pool, pool.getconn())
+            except Exception:
+                # A short-lived direct connection handles temporary pool exhaustion.
+                return psycopg2.connect(DATABASE_URL, cursor_factory=psycopg2.extras.RealDictCursor,
+                                        connect_timeout=8)
         except Exception:
-            import psycopg2.extras
+            # Keep the app available if Streamlit's resource cache cannot initialize.
             return psycopg2.connect(DATABASE_URL, cursor_factory=psycopg2.extras.RealDictCursor,
-                                    connect_timeout=10)
+                                    connect_timeout=8)
     c = sqlite3.connect(DB_PATH)
     c.row_factory = sqlite3.Row
     c.execute("PRAGMA foreign_keys=ON")
     return c
-
 
 def _q(sql):
     return sql.replace("?", "%s") if PG else sql
@@ -189,9 +210,10 @@ def add_event(title, category, date, venue, info, link, photo, status="posted", 
                (title, category, date, venue, info, link, photo, status, requested_by))
 
 
-def events(status="posted"):
+def events(status="posted", limit=60, offset=0):
+    """Fetch a bounded event page; callers can request further pages with offset."""
     return rows("SELECT e.*, u.name AS requester FROM events e LEFT JOIN users u ON u.id=e.requested_by "
-                "WHERE e.status=? ORDER BY e.date", (status,))
+                "WHERE e.status=? ORDER BY e.date, e.id LIMIT ? OFFSET ?", (status, limit, offset))
 
 
 def set_event_status(eid, status):
@@ -213,12 +235,29 @@ def create_group(owner_id, title, kind, info, skills, size, phone, photo):
                (owner_id, title, kind, info, skills, size, phone, photo))
 
 
-def open_groups(uid):
-    return rows(_G + "WHERE g.owner_id<>? ORDER BY g.created DESC", (uid,))
+def open_groups(uid, search="", limit=60, offset=0):
+    """Fetch a bounded group page and this user's application state in one batched lookup."""
+    sql = _G + "WHERE g.owner_id<>? "
+    args = [uid]
+    if search:
+        sql += "AND (LOWER(g.title) LIKE LOWER(?) OR LOWER(g.skills) LIKE LOWER(?) OR LOWER(COALESCE(g.kind,'')) LIKE LOWER(?)) "
+        term = f"%{search.strip()}%"
+        args.extend([term, term, term])
+    sql += "ORDER BY g.created DESC LIMIT ? OFFSET ?"
+    args.extend([limit, offset])
+    result = rows(sql, tuple(args))
+    if not result:
+        return result
+    gids = [g["id"] for g in result]
+    marks = ",".join("?" for _ in gids)
+    apps = rows(f"SELECT group_id, status FROM applications WHERE user_id=? AND group_id IN ({marks})",
+                (uid, *gids))
+    statuses = {a["group_id"]: a["status"] for a in apps}
+    return [dict(zip(g.keys(), g), my_status=statuses.get(g["id"])) for g in result]
 
 
-def my_groups(uid):
-    return rows(_G + "WHERE g.owner_id=? ORDER BY g.created DESC", (uid,))
+def my_groups(uid, limit=60, offset=0):
+    return rows(_G + "WHERE g.owner_id=? ORDER BY g.created DESC LIMIT ? OFFSET ?", (uid, limit, offset))
 
 
 def delete_group(gid):
@@ -235,23 +274,42 @@ def apply(group_id, user_id, name, phone, year, branch, skills, message):
         return False
 
 
-def group_apps(gid):
-    return rows("SELECT * FROM applications WHERE group_id=? ORDER BY created", (gid,))
+def group_apps(gid, limit=100, offset=0):
+    return rows("SELECT * FROM applications WHERE group_id=? ORDER BY created LIMIT ? OFFSET ?",
+                (gid, limit, offset))
 
 
-def my_apps(uid):
+def my_apps(uid, limit=100, offset=0):
     return rows("SELECT a.*, g.title, g.phone AS group_phone, u.name AS owner_name FROM applications a "
                 "JOIN groups g ON g.id=a.group_id JOIN users u ON u.id=g.owner_id "
-                "WHERE a.user_id=? ORDER BY a.created DESC", (uid,))
+                "WHERE a.user_id=? ORDER BY a.created DESC LIMIT ? OFFSET ?", (uid, limit, offset))
 
 
 def decide(app_id, status):
-    """Accept or reject. Returns an error string, or None on success."""
-    a = row("SELECT * FROM applications WHERE id=?", (app_id,))
-    g = row(_G + "WHERE g.id=?", (a["group_id"],))
-    if status == "Accepted" and g["members"] >= g["size"]:
-        return "The team is already full."
-    run("UPDATE applications SET status=? WHERE id=?", (status, app_id))
+    """Apply a decision atomically so concurrent approvals cannot overfill a group."""
+    if status not in ("Accepted", "Rejected"):
+        return "Invalid application status."
+    with closing(_connect()) as c:
+        with c:
+            if not PG:
+                c.execute("BEGIN IMMEDIATE")
+            cur = c.cursor()
+            cur.execute(_q("SELECT group_id FROM applications WHERE id=?"), (app_id,))
+            a = cur.fetchone()
+            if not a:
+                return "This application no longer exists."
+            gid = a["group_id"] if PG else a[0]
+            cur.execute(_q("SELECT size FROM groups WHERE id=?" + (" FOR UPDATE" if PG else "")), (gid,))
+            group = cur.fetchone()
+            if not group:
+                return "This group no longer exists."
+            if status == "Accepted":
+                cur.execute(_q("SELECT COUNT(*) FROM applications WHERE group_id=? AND status='Accepted'"), (gid,))
+                accepted_row = cur.fetchone()
+                accepted = accepted_row["count"] if PG else accepted_row[0]
+                if accepted + 1 >= (group["size"] if PG else group[0]):
+                    return "The team is already full."
+            cur.execute(_q("UPDATE applications SET status=? WHERE id=?"), (status, app_id))
     return None
 
 
@@ -259,6 +317,8 @@ def init():
     for stmt in SCHEMA.split(";"):
         if stmt.strip():
             run(stmt)
+    for stmt in INDEXES:
+        run(stmt)
     if not PG and count("users") == 0:  # demo data only for local runs, never on a public site
         create_user("Event Leader", "leader@college.edu", "leader123", "leader")
         create_user("Demo Student", "student@college.edu", "student123", year="2nd year",
