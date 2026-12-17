@@ -21,10 +21,17 @@ with st.spinner("Connecting to TeamUp database..."):
     _setup()
 
 
-@st.cache_data(ttl=30, show_spinner=False)
+@st.cache_data(ttl=20, show_spinner=False)
 def public_events():
-    """Short-lived cache for the public posted-event feed only."""
-    return db.events("posted")
+    """Cache serialization-safe public event records, not DB driver row objects."""
+    result = []
+    for record in db.events("posted", limit=60):
+        item = dict(record)
+        for field, value in tuple(item.items()):
+            if isinstance(value, memoryview):
+                item[field] = value.tobytes()
+        result.append(item)
+    return result
 
 
 SKILLS = ["Python", "Java", "C/C++", "JavaScript", "HTML/CSS", "React", "SQL", "Machine Learning",
@@ -425,6 +432,8 @@ def event_form(u, mode):
                 with st.spinner("Publishing event..." if mode == "post" else "Sending request..."):
                     db.add_event(title.strip(), kind, day.isoformat(), venue.strip(), info.strip(), link.strip(),
                                  photo, "posted" if mode == "post" else "requested", None if mode == "post" else u["id"])
+                    if mode == "post":
+                        public_events.clear()
                 if mode == "post":
                     flash("Success! Your event has been published.")
                     go("Events")
@@ -585,31 +594,47 @@ def leader_requests(u):
 
 
 # ---------------- router
+
 def set_page(p):
+    """Navigate to a valid page and remember the previous page for Back."""
+    if p not in pages:
+        return
     current = st.session_state.get("page", "Dashboard")
     if p != current:
         history = st.session_state.setdefault("_page_history", [])
         history.append(current)
-        st.session_state["_page_history"] = history[-20:]
-    st.session_state["page"] = p
+        st.session_state["_page_history"] = history[-30:]
+        st.session_state["page"] = p
+
+
+def go(p):
+    set_page(p)
 
 
 def go_back():
     history = st.session_state.get("_page_history", [])
+    current = st.session_state.get("page", "Dashboard")
+    while history and history[-1] == current:
+        history.pop()
     destination = history.pop() if history else "Dashboard"
     st.session_state["_page_history"] = history
     st.session_state["page"] = destination
 
 
 def logout():
-    for key in ("uid", "page", "_page_history", "_goto"):
-        st.session_state.pop(key, None)
+    # Callbacks run before Streamlit reruns the script, so identity and route
+    # state are cleared before the logged-out screen is rendered.
+    for key in list(st.session_state.keys()):
+        if key != "dark_mode":
+            st.session_state.pop(key, None)
 
 
 uid = st.session_state.get("uid")
 user = db.get_user(uid) if uid else None
 if not user:
     st.session_state.pop("uid", None)
+    st.session_state.pop("page", None)
+    st.session_state.pop("_page_history", None)
     landing()
     st.stop()
 
@@ -623,29 +648,35 @@ else:
 ICONS = {"Dashboard": "🏠", "Events": "📅", "Explore events": "📅", "Post event": "➕", "Event requests": "📬",
          "Create group": "➕", "Join groups": "🔎", "My groups": "👥"}
 
-target = st.session_state.pop("_goto", None)
-if target in pages:
-    st.session_state["page"] = target
-choice = st.session_state.get("page")
+choice = st.session_state.get("page", "Dashboard")
 if choice not in pages:
     choice = "Dashboard"
+    st.session_state["page"] = choice
+history = st.session_state.get("_page_history", [])
+can_go_back = bool(history) or choice != "Dashboard"
 
-# Streamlit collapses its sidebar automatically on many phone widths. Keep a
-# persistent in-page navigation entry point and logout action on every route.
+# Streamlit collapses its sidebar on narrow screens. These main-page controls
+# keep navigation and logout available on Android and other small screens.
 with st.container(key="teamup_top_nav"):
-    nav_back, nav_home, nav_menu, nav_logout = st.columns([1, 1, 1.25, 1])
+    nav_back, nav_home, nav_logout = st.columns([1, 1, 1])
     with nav_back:
-        st.button("← Back", key="top_back", on_click=go_back, use_container_width=True)
+        st.button("← Back", key="top_back", on_click=go_back,
+                  disabled=not can_go_back, use_container_width=True)
     with nav_home:
-        st.button("⌂ Home", key="top_home", on_click=go, args=("Dashboard",), use_container_width=True)
-    with nav_menu:
-        with st.popover("☰ Menu", use_container_width=True):
-            st.markdown("**TeamUp navigation**")
-            for p in pages:
-                st.button(f"{ICONS[p]}  {p}", key=f"top_nav_{p}", use_container_width=True,
-                          on_click=set_page, args=(p,))
+        st.button("⌂ Home", key="top_home", on_click=go, args=("Dashboard",),
+                  use_container_width=True)
     with nav_logout:
-        st.button("Log out", key="top_logout", on_click=logout, use_container_width=True)
+        st.button("🚪 Log out", key="top_logout", on_click=logout,
+                  use_container_width=True)
+
+# Expander navigation is more dependable than a popover on mobile browsers.
+with st.expander("☰  Open navigation", expanded=False):
+    nav_cols = st.columns(2)
+    for index, p in enumerate(pages):
+        with nav_cols[index % 2]:
+            st.button(f"{ICONS[p]}  {p}", key=f"top_nav_{p}",
+                      type="primary" if p == choice else "secondary",
+                      use_container_width=True, on_click=set_page, args=(p,))
 
 with st.sidebar:
     st.markdown('<div class="brand">Team<span>Up</span></div>', unsafe_allow_html=True)
@@ -657,7 +688,7 @@ with st.sidebar:
         st.button(f"{ICONS[p]}  {p}", key=f"nav_{p}", use_container_width=True,
                   type="primary" if p == choice else "secondary", on_click=set_page, args=(p,))
     st.divider()
-    st.button("🚪  Log out", use_container_width=True, on_click=logout)
+    st.button("🚪  Log out", key="sidebar_logout", use_container_width=True, on_click=logout)
 if msg := st.session_state.pop("flash", None):
     st.success(msg)
 pages[choice](user)
