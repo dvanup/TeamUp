@@ -195,3 +195,53 @@ html, body, [data-testid="stAppViewContainer"], .stApp { max-width:100%; overflo
     padding:.42rem .25rem!important; font-size:.78rem!important; min-height:2.5rem!important;
   }
 }
+
+/* TeamUp product polish: restrained SaaS visual language and clear hierarchy. */
+:root { --tu-ink:#20243a; --tu-muted:#69718a; --tu-primary:#5146e5; --tu-border:#e6e9f2; --tu-surface:#ffffff; }
+.stApp { background:#f6f7fb; }
+.block-container { max-width:1160px; padding-top:1.35rem; padding-bottom:3rem; }
+.brand { font-size:1.65rem; font-weight:850; letter-spacing:-.055em; padding:.35rem .3rem 1.1rem; color:#fff; }
+.brand span { color:#b8b2ff; }
+.banner { border:1px solid #e7e9f4; border-radius:22px; padding:1.55rem 1.8rem; margin:.35rem 0 1.4rem; background:linear-gradient(110deg,#fff 0%,#f0f1ff 100%); box-shadow:0 8px 28px rgba(35,40,85,.055); }
+.banner h2 { margin:0 0 .35rem; font-size:1.65rem; letter-spacing:-.035em; color:#20243a; }
+.banner p { margin:0; color:#69718a; font-size:1rem; }
+.section { margin:1.6rem 0 .85rem; }
+.section h2 { font-size:1.22rem; letter-spacing:-.025em; margin:0; color:#252943; }
+.section p { margin:.2rem 0 0; color:#778099; font-size:.9rem; }
+[data-testid="stVerticalBlockBorderWrapper"] { border-color:#e7eaf2!important; border-radius:17px!important; box-shadow:0 4px 16px rgba(31,41,75,.035); background:#fff; }
+[data-testid="stMetric"] { border:1px solid #e7eaf2; border-radius:15px; padding:1rem 1.05rem; background:#fff; box-shadow:0 3px 12px rgba(31,41,75,.025); }
+[data-testid="stMetricLabel"] { color:#737b91!important; font-size:.82rem!important; }
+[data-testid="stMetricValue"] { color:#252943!important; font-weight:750!important; }
+.stButton>button,.stFormSubmitButton>button { border-radius:11px!important; min-height:2.7rem; font-weight:650!important; border:1px solid #e1e4ef!important; transition:all .16s ease; }
+.stButton>button[kind="primary"],.stFormSubmitButton>button[kind="primary"] { background:#5146e5!important; border-color:#5146e5!important; color:#fff!important; box-shadow:0 4px 10px rgba(81,70,229,.16); }
+.stButton>button[kind="primary"]:hover,.stFormSubmitButton>button[kind="primary"]:hover { background:#4035ce!important; border-color:#4035ce!important; transform:translateY(-1px); }
+.stTextInput input,.stTextArea textarea,[data-baseweb="select"]>div { border-radius:10px!important; }
+[data-testid="stForm"] { border:1px solid #e8eaf2; border-radius:16px; background:#fff; }
+[data-testid="stTabs"] [role="tab"] { font-weight:650; }
+.pill,.badge,.chip { border-radius:999px; }
+.empty { border-radius:16px; background:#fbfcff; border-color:#dfe3ef; padding:2.2rem 1rem; }
+.profile-avatar { width:76px;height:76px;border-radius:22px;display:grid;place-items:center;background:linear-gradient(145deg,#5146e5,#8278f5);color:#fff;font-size:2rem;font-weight:800;margin:.2rem 0 .9rem;box-shadow:0 8px 20px rgba(81,70,229,.2); }
+[data-testid="stSidebar"] { background:#20243a; }
+[data-testid="stSidebar"] .brand { border-bottom:1px solid rgba(255,255,255,.1); }
+[data-testid="stSidebar"] .stButton>button { border-radius:10px!important; }
+[data-testid="stImage"] img { border-radius:12px; }
+[data-testid="stImage"] [data-testid*="Toolbar"], [data-testid="stImage"] button { display:none!important; }
+@media(max-width:760px){
+ .block-container{padding-top:.65rem!important;padding-left:.8rem!important;padding-right:.8rem!important}
+ .banner{padding:1.15rem!important;border-radius:16px!important}
+ .banner h2{font-size:1.35rem!important}
+ [data-testid="stMetric"]{padding:.75rem!important}
+ [data-testid="stMetricValue"]{font-size:1.25rem!important}
+ [data-testid="stVerticalBlockBorderWrapper"]{border-radius:14px!important}
+ [data-testid="stFileUploaderDropzone"]{padding:.65rem!important}
+}
+@media(max-width:430px){
+ .block-container{padding-left:.55rem!important;padding-right:.55rem!important}
+ .stButton>button,.stFormSubmitButton>button{font-size:.84rem!important;padding:.42rem .35rem!important}
+}
+@media(max-width:760px){
+ [class*="st-key-teamup_top_nav"] [data-testid="stHorizontalBlock"]{display:flex!important;flex-wrap:nowrap!important;gap:.2rem!important}
+ [class*="st-key-teamup_top_nav"] [data-testid="stHorizontalBlock"]>[data-testid="column"]{min-width:0!important;flex:1 1 0!important;width:0!important}
+ [class*="st-key-teamup_top_nav"] .stButton>button{padding:.38rem .18rem!important;font-size:.72rem!important;min-height:2.35rem!important}
+ [class*="st-key-teamup_top_nav"] [data-testid="stToggle"]{font-size:.7rem!important}
+}

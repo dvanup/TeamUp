@@ -1,4 +1,4 @@
-"""TeamUp: Student Skill and Team Matching Platform (Streamlit + SQLite)."""
+"""TeamUp: Student Skill and Team Matching Platform (Streamlit + Neon PostgreSQL)."""
 import html
 import io
 import re
@@ -180,7 +180,7 @@ def photo_block(data, key, title="?"):
     if data:
         data = bytes(data)
         st.image(thumb(data), use_container_width=True)
-        if st.button("🔍 View full photo", key=f"{key}_view", use_container_width=True):
+        if st.button("View Full Photo", key=f"{key}_view", use_container_width=True):
             show_full_photo(data, title)
     else:
         a, b = GRADIENTS[sum(map(ord, title)) % len(GRADIENTS)]
@@ -372,10 +372,11 @@ def student_dashboard(u):
     m[1].metric("Applications to review", sum(g["pending"] for g in mine))
     m[2].metric("Applications sent", len(sent))
     m[3].metric("Upcoming events", len(public_events()))
-    q1, q2, q3 = st.columns(3)
-    q1.button("Create a group", on_click=go, args=("Create group",), use_container_width=True)
-    q2.button("Find a group", on_click=go, args=("Join groups",), use_container_width=True)
-    q3.button("Explore events", on_click=go, args=("Explore events",), use_container_width=True)
+    q1, q2, q3, q4 = st.columns(4)
+    q1.button("＋ Create group", on_click=go, args=("Create group",), use_container_width=True)
+    q2.button("⌕ Find a group", on_click=go, args=("Join groups",), use_container_width=True)
+    q3.button("▦ Explore events", on_click=go, args=("Explore events",), use_container_width=True)
+    q4.button("Profile", on_click=go, args=("Profile",), use_container_width=True)
     with st.expander("My profile and skills"):
         with st.form("profile"):
             c1, c2 = st.columns(2)
@@ -544,6 +545,61 @@ def my_groups_page(u):
             st.caption("No members accepted yet.")
 
 
+# ---------------- student applications page ----------------
+def applications_page(u):
+    banner("My applications", "Track the status of every team application you have submitted.")
+    applications = db.my_apps(u["id"])
+    if not applications:
+        empty("📨", "You have not applied to any groups yet. Explore groups to find a team.")
+        st.button("Explore groups", on_click=go, args=("Join groups",), type="primary")
+        return
+    pending = sum(a["status"] == "Pending" for a in applications)
+    accepted = sum(a["status"] == "Accepted" for a in applications)
+    rejected = sum(a["status"] == "Rejected" for a in applications)
+    cols = st.columns(3)
+    cols[0].metric("Pending", pending)
+    cols[1].metric("Accepted", accepted)
+    cols[2].metric("Not accepted", rejected)
+    for application in applications:
+        with st.container(border=True):
+            st.markdown(f"#### {html.escape(application['title'])}")
+            st.markdown(pill_status(application["status"]), unsafe_allow_html=True)
+            st.caption(f"Team leader: {html.escape(application['owner_name'])}")
+            if application["status"] == "Accepted":
+                st.success(f"Your application was accepted. Contact {html.escape(application['owner_name'])}: {html.escape(application['group_phone'])}")
+            elif application["status"] == "Pending":
+                st.info("Your application is waiting for the group leader's decision.")
+            else:
+                st.caption("This application was not accepted. You can explore other groups.")
+
+
+# ---------------- shared profile page ----------------
+def profile_page(u):
+    banner("Your profile", "Keep your academic details and skills up to date.")
+    left, right = st.columns([1, 2], gap="large")
+    with left:
+        st.markdown('<div class="profile-avatar">' + html.escape(u["name"][:1].upper()) + '</div>', unsafe_allow_html=True)
+        st.subheader(u["name"])
+        st.caption(u["email"])
+        st.markdown(badges(u["role"].title(), u["year"] or "Year not set", u["branch"] or "Branch not set"), unsafe_allow_html=True)
+    with right:
+        with st.form("profile_page_form"):
+            yr = u["year"] if u["year"] in YEARS else YEARS[0]
+            year = st.selectbox("Year", YEARS, index=YEARS.index(yr))
+            branch = st.text_input("Branch / department", value=u["branch"] or "")
+            skills = skills_input("Skills", "profile_page_skills", u["skills"])
+            if st.form_submit_button("Save changes", type="primary", use_container_width=True):
+                errs = []
+                if not branch.strip(): errs.append("Enter your branch or department.")
+                if not split_skills(skills): errs.append("Add at least one skill.")
+                if errors_or(errs):
+                    db.update_profile(u["id"], year, branch.strip(), skills)
+                    flash("Your profile has been updated.")
+                    st.rerun()
+    section("Your skills", "These are used to calculate team matches.")
+    st.markdown(badges(*split_skills(u["skills"])), unsafe_allow_html=True)
+
+
 # ---------------- leader pages ----------------
 def leader_dashboard(u):
     banner("Leader dashboard", "Post events and review requests from students.")
@@ -552,9 +608,10 @@ def leader_dashboard(u):
     m[1].metric("Requests waiting", db.count("events", "status='requested'"))
     m[2].metric("Student groups", db.count("groups"))
     m[3].metric("Students", db.count("users", "role='student'"))
-    q1, q2 = st.columns(2)
-    q1.button("Post an event", on_click=go, args=("Post event",), use_container_width=True)
+    q1, q2, q3 = st.columns(3)
+    q1.button("＋ Post an event", on_click=go, args=("Post event",), use_container_width=True)
     q2.button("Review requests", on_click=go, args=("Event requests",), use_container_width=True)
+    q3.button("Profile", on_click=go, args=("Profile",), use_container_width=True)
     section("Your events")
     for e in public_events():
         event_card(e, u, key="ld")
@@ -641,12 +698,12 @@ if not user:
 if user["role"] == "leader":
     pages = {"Dashboard": leader_dashboard, "Events": leader_events,
              "Post event": lambda u: (st.title("Post an event"), event_form(u, "post")),
-             "Event requests": leader_requests}
+             "Event requests": leader_requests, "Profile": profile_page}
 else:
     pages = {"Dashboard": student_dashboard, "Explore events": student_events, "Create group": create_group_page,
-             "Join groups": join_page, "My groups": my_groups_page}
+             "Join groups": join_page, "My groups": my_groups_page, "Applications": applications_page, "Profile": profile_page}
 ICONS = {"Dashboard": "🏠", "Events": "📅", "Explore events": "📅", "Post event": "➕", "Event requests": "📬",
-         "Create group": "➕", "Join groups": "🔎", "My groups": "👥"}
+         "Create group": "➕", "Join groups": "🔎", "My groups": "👥", "Applications": "▤", "Profile": "◉"}
 
 choice = st.session_state.get("page", "Dashboard")
 if choice not in pages:
@@ -658,15 +715,17 @@ can_go_back = bool(history) or choice != "Dashboard"
 # Streamlit collapses its sidebar on narrow screens. These main-page controls
 # keep navigation and logout available on Android and other small screens.
 with st.container(key="teamup_top_nav"):
-    nav_back, nav_home, nav_logout = st.columns([1, 1, 1])
+    nav_back, nav_home, nav_theme, nav_logout = st.columns([1, 1, 1, 1])
     with nav_back:
         st.button("← Back", key="top_back", on_click=go_back,
                   disabled=not can_go_back, use_container_width=True)
     with nav_home:
         st.button("⌂ Home", key="top_home", on_click=go, args=("Dashboard",),
                   use_container_width=True)
+    with nav_theme:
+        st.toggle("Dark", key="dark_mode", help="Switch appearance")
     with nav_logout:
-        st.button("🚪 Log out", key="top_logout", on_click=logout,
+        st.button("Log out", key="top_logout", on_click=logout,
                   use_container_width=True)
 
 # Expander navigation is more dependable than a popover on mobile browsers.
@@ -680,7 +739,6 @@ with st.expander("☰  Open navigation", expanded=False):
 
 with st.sidebar:
     st.markdown('<div class="brand">Team<span>Up</span></div>', unsafe_allow_html=True)
-    st.toggle("Dark mode", key="dark_mode", help="Switch between light and dark appearance")
     st.markdown(f'<div class="me"><span class="av">{html.escape(user["name"][:1].upper())}</span>'
                 f'<div><b>{html.escape(user["name"])}</b><br><small>{user["role"].title()}</small></div></div>',
                 unsafe_allow_html=True)

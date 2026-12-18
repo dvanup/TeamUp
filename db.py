@@ -1,4 +1,4 @@
-"""SQLite data layer for TeamUp."""
+"""TeamUp data layer: Neon PostgreSQL in deployment, SQLite for local development."""
 import hashlib
 import hmac
 import io
@@ -161,16 +161,20 @@ def _hash(pw, salt):
 
 
 def compress(upload, max_side=1000):
-    """Resize an uploaded image and return JPEG bytes (None if no/invalid file)."""
+    """Validate and retain the uploaded image bytes at their original resolution.
+
+    Thumbnails are generated separately in the UI, so previews never replace or
+    downscale the image stored in the database. The max_side argument remains
+    for backwards compatibility with existing callers.
+    """
     if upload is None:
         return None
     try:
         from PIL import Image
-        img = Image.open(upload).convert("RGB")
-        img.thumbnail((max_side, max_side))
-        buf = io.BytesIO()
-        img.save(buf, "JPEG", quality=82)
-        return buf.getvalue()
+        raw = upload.getvalue() if hasattr(upload, "getvalue") else upload.read()
+        with Image.open(io.BytesIO(raw)) as img:
+            img.verify()
+        return raw
     except Exception:
         return None
 

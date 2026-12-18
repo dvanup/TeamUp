@@ -33,3 +33,11 @@
 .stApp [data-testid="stDialog"] button { color:#edf0ff!important; }
 .stApp [data-testid="stImage"] img { background:#171b2d!important; }
 .stApp [data-testid="stDataFrame"], .stApp [data-testid="stTable"] { color:#edf0ff!important; }
+.stApp .banner { background:linear-gradient(110deg,#20243a,#272b48)!important;border-color:#363c5b!important; }
+.stApp .banner h2,.stApp .section h2 { color:#f4f5ff!important; }
+.stApp [data-testid="stMetric"] { background:#20243a!important;border-color:#363c5b!important; }
+.stApp [data-testid="stMetricValue"] { color:#f4f5ff!important; }
+.stApp [data-testid="stVerticalBlockBorderWrapper"] { background:#20243a!important;border-color:#363c5b!important; }
+.stApp [data-testid="stForm"] { background:#20243a!important;border-color:#363c5b!important; }
+.stApp .empty { background:#20243a!important;border-color:#454c6b!important;color:#edf0ff!important; }
+.stApp .profile-avatar { color:#fff!important; }
