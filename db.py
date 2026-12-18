@@ -1,4 +1,4 @@
-"""TeamUp data layer: Neon PostgreSQL in deployment, SQLite for local development."""
+"""TeamUp data layer: Neon PostgreSQL in production, SQLite for local development."""
 import hashlib
 import hmac
 import io
@@ -161,20 +161,16 @@ def _hash(pw, salt):
 
 
 def compress(upload, max_side=1000):
-    """Validate and retain the uploaded image bytes at their original resolution.
-
-    Thumbnails are generated separately in the UI, so previews never replace or
-    downscale the image stored in the database. The max_side argument remains
-    for backwards compatibility with existing callers.
-    """
+    """Resize an uploaded image and return JPEG bytes (None if no/invalid file)."""
     if upload is None:
         return None
     try:
         from PIL import Image
-        raw = upload.getvalue() if hasattr(upload, "getvalue") else upload.read()
-        with Image.open(io.BytesIO(raw)) as img:
-            img.verify()
-        return raw
+        img = Image.open(upload).convert("RGB")
+        img.thumbnail((max_side, max_side))
+        buf = io.BytesIO()
+        img.save(buf, "JPEG", quality=82)
+        return buf.getvalue()
     except Exception:
         return None
 
@@ -258,6 +254,22 @@ def open_groups(uid, search="", limit=60, offset=0):
                 (uid, *gids))
     statuses = {a["group_id"]: a["status"] for a in apps}
     return [dict(zip(g.keys(), g), my_status=statuses.get(g["id"])) for g in result]
+
+
+def pending_applications_for_owner(uid):
+    result = row("SELECT COUNT(*) AS n FROM applications a JOIN groups g ON g.id=a.group_id "
+                 "WHERE g.owner_id=? AND a.status='Pending'", (uid,))
+    return result["n"]
+
+
+def count_open_groups(uid, search=""):
+    sql = "SELECT COUNT(*) AS n FROM groups g WHERE g.owner_id<>?"
+    args = [uid]
+    if search:
+        sql += " AND (LOWER(g.title) LIKE LOWER(?) OR LOWER(g.skills) LIKE LOWER(?) OR LOWER(COALESCE(g.kind,'')) LIKE LOWER(?))"
+        term = f"%{search.strip()}%"
+        args.extend([term, term, term])
+    return row(sql, tuple(args))["n"]
 
 
 def my_groups(uid, limit=60, offset=0):

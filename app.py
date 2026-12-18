@@ -1,4 +1,4 @@
-"""TeamUp: Student Skill and Team Matching Platform (Streamlit + Neon PostgreSQL)."""
+"""TeamUp: Student Skill and Team Matching Platform (Streamlit + SQLite)."""
 import html
 import io
 import re
@@ -22,10 +22,10 @@ with st.spinner("Connecting to TeamUp database..."):
 
 
 @st.cache_data(ttl=20, show_spinner=False)
-def public_events():
-    """Cache serialization-safe public event records, not DB driver row objects."""
+def public_events(limit=60, offset=0):
+    """Cache bounded, public event pages; never cache private user records."""
     result = []
-    for record in db.events("posted", limit=60):
+    for record in db.events("posted", limit=limit, offset=offset):
         item = dict(record)
         for field, value in tuple(item.items()):
             if isinstance(value, memoryview):
@@ -54,19 +54,6 @@ st.markdown("<style>" + _theme_css + "</style>", unsafe_allow_html=True)
 # ---------------- helpers ----------------
 def flash(msg):
     st.session_state["flash"] = msg
-
-
-def go(page):
-    current = st.session_state.get("page", "Dashboard")
-    if page != current:
-        history = st.session_state.setdefault("_page_history", [])
-        history.append(current)
-        st.session_state["_page_history"] = history[-20:]
-    st.session_state["_goto"] = page  # applied before the menu is drawn
-
-
-GRADIENTS = [("#5b4bff", "#ff5c93"), ("#12b886", "#5b4bff"), ("#ff8a3d", "#ff5c93"), ("#1c7ed6", "#12b886"),
-             ("#8a4bff", "#1c7ed6"), ("#e8590c", "#fab005")]
 
 
 def banner(title, sub):
@@ -154,7 +141,7 @@ def nice(d):
 @st.cache_data(show_spinner=False)
 def thumb(data: bytes) -> bytes:
     from PIL import Image
-    img = Image.open(io.BytesIO(data))
+    img = Image.open(io.BytesIO(data)).convert("RGB")
     img.thumbnail((360, 240))
     buf = io.BytesIO()
     img.save(buf, "JPEG", quality=80)
@@ -170,8 +157,8 @@ def photo_size(data: bytes):
 @st.dialog("Photo preview", width="large")
 def show_full_photo(data, title):
     """Show the original uploaded photo without cropping it; dialog also has a close action."""
-    st.image(bytes(data), caption=title, use_container_width=True)
-    if st.button("Close photo", key="close_full_photo", use_container_width=True):
+    st.image(bytes(data), caption=title, use_container_width=True, output_format="auto")
+    if st.button("Close", key="close_full_photo", use_container_width=True):
         st.rerun()
 
 
@@ -179,19 +166,27 @@ def photo_block(data, key, title="?"):
     """Show a clean thumbnail and open the original image in a large preview dialog."""
     if data:
         data = bytes(data)
-        st.image(thumb(data), use_container_width=True)
+        st.image(thumb(data), use_container_width=True, output_format="JPEG")
         if st.button("View Full Photo", key=f"{key}_view", use_container_width=True):
             show_full_photo(data, title)
     else:
-        a, b = GRADIENTS[sum(map(ord, title)) % len(GRADIENTS)]
-        st.markdown(f'<div class="ph" style="background:linear-gradient(135deg,{a},{b})">'
-                    f'{html.escape(title[:1].upper())}</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="ph">{html.escape(title[:1].upper())}</div>', unsafe_allow_html=True)
 
 
 def upload_box(key):
     f = st.file_uploader("Photo (optional)", type=["png", "jpg", "jpeg", "webp"], key=key,
-                         help="It is shrunk automatically. Anyone can open it full size later.")
-    return db.compress(f)
+                         help="The original uploaded image is stored and can be viewed at full resolution.")
+    if f is None:
+        return None
+    try:
+        from PIL import Image
+        payload = f.getvalue()
+        with Image.open(io.BytesIO(payload)) as image:
+            image.verify()
+        return payload
+    except Exception:
+        st.error("That image could not be read. Please upload a valid PNG, JPG or WebP image.")
+        return None
 
 
 # ---------------- cards ----------------
@@ -299,6 +294,7 @@ def landing():
                         uid = db.login(email.strip(), pw)
                         if uid:
                             st.session_state.pop("page", None)
+                            st.session_state.pop("_page_history", None)
                             st.session_state["uid"] = uid
                             st.rerun()
                         st.error("Wrong email or password.")
@@ -357,6 +353,7 @@ def signup_form():
                                      year, branch.strip(), skills)
                 if uid:
                     st.session_state.pop("page", None)
+                    st.session_state.pop("_page_history", None)
                     st.session_state["uid"] = uid
                     st.rerun()
                 st.error("That email already has an account. Log in instead.")
@@ -364,53 +361,110 @@ def signup_form():
 
 # ---------------- student pages ----------------
 def student_dashboard(u):
-    banner(f"Hello, {u['name']} 👋", "Find a team that needs your skills, or start your own.")
-    mine = db.my_groups(u["id"])
-    sent = db.my_apps(u["id"])
-    m = st.columns(4)
-    m[0].metric("My groups", len(mine))
-    m[1].metric("Applications to review", sum(g["pending"] for g in mine))
-    m[2].metric("Applications sent", len(sent))
-    m[3].metric("Upcoming events", len(public_events()))
-    q1, q2, q3, q4 = st.columns(4)
-    q1.button("＋ Create group", on_click=go, args=("Create group",), use_container_width=True)
-    q2.button("⌕ Find a group", on_click=go, args=("Join groups",), use_container_width=True)
-    q3.button("▦ Explore events", on_click=go, args=("Explore events",), use_container_width=True)
-    q4.button("Profile", on_click=go, args=("Profile",), use_container_width=True)
-    with st.expander("My profile and skills"):
-        with st.form("profile"):
-            c1, c2 = st.columns(2)
-            yr = u["year"] if u["year"] in YEARS else YEARS[0]
-            year = c1.selectbox("Year", YEARS, index=YEARS.index(yr))
-            branch = c2.text_input("Branch / department", value=u["branch"] or "")
-            skills = skills_input("My skills", "pf_skills", u["skills"])
-            if st.form_submit_button("Save profile"):
-                if errors_or([] if split_skills(skills) else ["Add at least one skill."]):
-                    db.update_profile(u["id"], year, branch.strip(), skills)
-                    flash("Profile saved.")
-                    st.rerun()
+    banner(f"Welcome back, {u['name'].split()[0]}", "Your next great team starts with the skills you bring.")
+    sent = db.my_apps(u["id"], limit=4)
+    today = date.today().isoformat()
+    stats = st.columns(4)
+    stats[0].metric("Groups you lead", db.count("groups", "owner_id=?", (u["id"],)))
+    stats[1].metric("Pending reviews", db.pending_applications_for_owner(u["id"]))
+    stats[2].metric("Applications sent", db.count("applications", "user_id=?", (u["id"],)))
+    stats[3].metric("Upcoming events", db.count("events", "status='posted' AND date>=?", (today,)))
+
+    section("Quick actions", "Jump straight into the things you use most.")
+    actions = st.columns(4)
+    actions[0].button("Explore events", on_click=go, args=("Explore events",), use_container_width=True)
+    actions[1].button("Find a team", on_click=go, args=("Join groups",), use_container_width=True)
+    actions[2].button("My applications", on_click=go, args=("Applications",), use_container_width=True)
+    actions[3].button("Create a group", on_click=go, args=("Create group",), use_container_width=True)
+
+    section("Your profile", "Keep your skills current so teams can find the right match.")
+    with st.container(border=True, key="student_profile_summary"):
+        pc1, pc2 = st.columns([3, 1])
+        with pc1:
+            st.markdown(f"**{html.escape(u['name'])}**")
+            st.caption(f"{u['year'] or 'Year not set'} · {u['branch'] or 'Department not set'}")
+            st.markdown(chips(u["skills"], u["skills"]), unsafe_allow_html=True)
+        with pc2:
+            st.button("Edit profile", on_click=go, args=("Profile",), use_container_width=True)
+
+    section("Your applications", "Track the teams you've reached out to.")
     if sent:
-        section("My applications")
-        for a in sent:
-            extra = f" · Contact {a['owner_name']}: {a['group_phone']}" if a["status"] == "Accepted" else ""
-            st.markdown(f"**{html.escape(a['title'])}** {pill_status(a['status'])}{html.escape(extra)}", unsafe_allow_html=True)
-    section("Best matches for you", "Sorted by how well your skills fit")
-    groups = sorted(db.open_groups(u["id"]), key=lambda g: -match(g["skills"], u["skills"]))[:3]
+        for a in sent[:4]:
+            with st.container(border=True):
+                c1, c2 = st.columns([3, 1])
+                c1.markdown(f"**{html.escape(a['title'])}**")
+                c1.caption(f"Leader: {html.escape(a['owner_name'])}")
+                c2.markdown(pill_status(a["status"]), unsafe_allow_html=True)
+    else:
+        empty(" ", "You haven't applied to a group yet. Explore teams that match your skills.")
+
+    section("Recommended teams", "Based on the skills listed in your profile.")
+    groups = sorted(db.open_groups(u["id"], limit=60), key=lambda g: -match(g["skills"], u["skills"]))[:3]
     for g in groups:
         group_card(g, u, key="dash")
     if not groups:
-        empty("🧩", "No groups yet. Create the first one!")
+        empty(" ", "No teams are available right now. You can create the first one.")
+
+    section("Campus events", "A few upcoming opportunities.")
+    upcoming = [e for e in public_events(limit=60) if e["date"] >= today][:3]
+    for e in upcoming:
+        event_card(e, key="dash_event")
+    if not upcoming:
+        empty(" ", "No upcoming events have been posted yet.")
 
 
 def student_events(u):
     st.title("Explore events")
-    evs = public_events()
+    st.caption("Discover workshops, hackathons and opportunities around campus.")
+    total = db.count("events", "status='posted'")
+    page_size = 12
+    pages_total = max(1, (total + page_size - 1) // page_size)
+    page = st.selectbox("Page", range(1, pages_total + 1), key="events_page")
+    evs = public_events(limit=page_size, offset=(page - 1) * page_size)
     for e in evs:
         event_card(e, key="ev")
     if not evs:
-        empty("📅", "No events posted yet.")
+        empty(" ", "No events posted yet.")
     with st.expander("Know about an event? Ask the leader to post it"):
         event_form(u, "request")
+
+
+def profile_page(u):
+    st.title("Your profile")
+    st.caption("Your profile helps classmates and team leaders understand what you can contribute.")
+    with st.container(border=True, key="profile_edit_card"):
+        with st.form("profile_page_form"):
+            c1, c2 = st.columns(2)
+            current_year = u["year"] if u["year"] in YEARS else YEARS[0]
+            year = c1.selectbox("Year", YEARS, index=YEARS.index(current_year))
+            branch = c2.text_input("Branch / department", value=u["branch"] or "")
+            skills = skills_input("Skills", "profile_page_skills", u["skills"])
+            if st.form_submit_button("Save changes", type="primary"):
+                if errors_or([] if split_skills(skills) else ["Add at least one skill."]):
+                    db.update_profile(u["id"], year, branch.strip(), skills)
+                    flash("Profile updated.")
+                    st.rerun()
+
+
+def applications_page(u):
+    st.title("My applications")
+    st.caption("Follow the status of every team application you've submitted.")
+    total = db.count("applications", "user_id=?", (u["id"],))
+    page_size = 12
+    pages_total = max(1, (total + page_size - 1) // page_size)
+    page = st.selectbox("Page", range(1, pages_total + 1), key="my_applications_page")
+    items = db.my_apps(u["id"], limit=page_size, offset=(page - 1) * page_size)
+    for item in items:
+        with st.container(border=True):
+            c1, c2 = st.columns([3, 1])
+            c1.markdown(f"**{html.escape(item['title'])}**")
+            c1.caption(f"Team leader: {html.escape(item['owner_name'])}")
+            c1.write(item["message"] or "")
+            if item["status"] == "Accepted":
+                c1.caption(f"Contact: {item['group_phone']}")
+            c2.markdown(pill_status(item["status"]), unsafe_allow_html=True)
+    if not items:
+        empty(" ", "You haven't submitted any applications yet. Find a team to get started.")
 
 
 def event_form(u, mode):
@@ -472,14 +526,19 @@ def create_group_page(u):
 
 
 def join_page(u):
-    st.title("Join a group")
-    q = st.text_input("Search by name or skill", placeholder="e.g. Python")
-    groups = db.open_groups(u["id"], search=q)
+    st.title("Find your next team")
+    st.caption("Search open projects by title, category or required skill.")
+    q = st.text_input("Search groups and skills", placeholder="Try Python, design or hackathon", key="join_search")
+    total = db.count_open_groups(u["id"], q)
+    page_size = 12
+    pages_total = max(1, (total + page_size - 1) // page_size)
+    page = st.selectbox("Page", range(1, pages_total + 1), key="groups_page")
+    groups = db.open_groups(u["id"], search=q, limit=page_size, offset=(page - 1) * page_size)
     groups.sort(key=lambda g: -match(g["skills"], u["skills"]))
     for g in groups:
         group_card(g, u, key="join")
     if not groups:
-        empty("🔎", "No groups match your search.")
+        empty(" ", "No groups match your search. Try a different skill or create a group.")
 
 
 def my_groups_page(u):
@@ -545,87 +604,54 @@ def my_groups_page(u):
             st.caption("No members accepted yet.")
 
 
-# ---------------- student applications page ----------------
-def applications_page(u):
-    banner("My applications", "Track the status of every team application you have submitted.")
-    applications = db.my_apps(u["id"])
-    if not applications:
-        empty("📨", "You have not applied to any groups yet. Explore groups to find a team.")
-        st.button("Explore groups", on_click=go, args=("Join groups",), type="primary")
-        return
-    pending = sum(a["status"] == "Pending" for a in applications)
-    accepted = sum(a["status"] == "Accepted" for a in applications)
-    rejected = sum(a["status"] == "Rejected" for a in applications)
-    cols = st.columns(3)
-    cols[0].metric("Pending", pending)
-    cols[1].metric("Accepted", accepted)
-    cols[2].metric("Not accepted", rejected)
-    for application in applications:
-        with st.container(border=True):
-            st.markdown(f"#### {html.escape(application['title'])}")
-            st.markdown(pill_status(application["status"]), unsafe_allow_html=True)
-            st.caption(f"Team leader: {html.escape(application['owner_name'])}")
-            if application["status"] == "Accepted":
-                st.success(f"Your application was accepted. Contact {html.escape(application['owner_name'])}: {html.escape(application['group_phone'])}")
-            elif application["status"] == "Pending":
-                st.info("Your application is waiting for the group leader's decision.")
-            else:
-                st.caption("This application was not accepted. You can explore other groups.")
-
-
-# ---------------- shared profile page ----------------
-def profile_page(u):
-    banner("Your profile", "Keep your academic details and skills up to date.")
-    left, right = st.columns([1, 2], gap="large")
-    with left:
-        st.markdown('<div class="profile-avatar">' + html.escape(u["name"][:1].upper()) + '</div>', unsafe_allow_html=True)
-        st.subheader(u["name"])
-        st.caption(u["email"])
-        st.markdown(badges(u["role"].title(), u["year"] or "Year not set", u["branch"] or "Branch not set"), unsafe_allow_html=True)
-    with right:
-        with st.form("profile_page_form"):
-            yr = u["year"] if u["year"] in YEARS else YEARS[0]
-            year = st.selectbox("Year", YEARS, index=YEARS.index(yr))
-            branch = st.text_input("Branch / department", value=u["branch"] or "")
-            skills = skills_input("Skills", "profile_page_skills", u["skills"])
-            if st.form_submit_button("Save changes", type="primary", use_container_width=True):
-                errs = []
-                if not branch.strip(): errs.append("Enter your branch or department.")
-                if not split_skills(skills): errs.append("Add at least one skill.")
-                if errors_or(errs):
-                    db.update_profile(u["id"], year, branch.strip(), skills)
-                    flash("Your profile has been updated.")
-                    st.rerun()
-    section("Your skills", "These are used to calculate team matches.")
-    st.markdown(badges(*split_skills(u["skills"])), unsafe_allow_html=True)
-
-
 # ---------------- leader pages ----------------
 def leader_dashboard(u):
-    banner("Leader dashboard", "Post events and review requests from students.")
-    m = st.columns(4)
-    m[0].metric("Events posted", db.count("events", "status='posted'"))
-    m[1].metric("Requests waiting", db.count("events", "status='requested'"))
-    m[2].metric("Student groups", db.count("groups"))
-    m[3].metric("Students", db.count("users", "role='student'"))
-    q1, q2, q3 = st.columns(3)
-    q1.button("＋ Post an event", on_click=go, args=("Post event",), use_container_width=True)
-    q2.button("Review requests", on_click=go, args=("Event requests",), use_container_width=True)
-    q3.button("Profile", on_click=go, args=("Profile",), use_container_width=True)
-    section("Your events")
-    for e in public_events():
-        event_card(e, u, key="ld")
+    banner(f"Welcome, {u['name'].split()[0]}", "Manage campus events and keep student requests moving.")
+    posted = db.events("posted", limit=60)
+    requests = db.events("requested", limit=60)
+    stats = st.columns(4)
+    stats[0].metric("Published events", db.count("events", "status='posted'"))
+    stats[1].metric("Pending requests", db.count("events", "status='requested'"))
+    stats[2].metric("Student groups", db.count("groups"))
+    stats[3].metric("Student accounts", db.count("users", "role='student'"))
+
+    section("Quick actions", "Your most-used management tools.")
+    actions = st.columns(2)
+    actions[0].button("Create an event", on_click=go, args=("Post event",), use_container_width=True, type="primary")
+    actions[1].button("Review event requests", on_click=go, args=("Event requests",), use_container_width=True)
+
+    section("Requests needing attention", f"{len(requests)} waiting for review")
+    for e in requests[:3]:
+        with st.container(border=True):
+            st.markdown(f"**{html.escape(e['title'])}**")
+            st.caption(f"{nice(e['date'])} · {html.escape(e['venue'])} · requested by {html.escape(e['requester'] or 'Student')}")
+    if not requests:
+        empty(" ", "You're all caught up. There are no pending event requests.")
+
+    section("Recently published events")
+    for e in posted[:4]:
+        event_card(e, u, key="leader_dash")
+    if not posted:
+        empty(" ", "No events have been published yet. Create your first event.")
 
 
 def leader_events(u):
-    st.title("All events")
-    for e in public_events():
+    st.title("Event management")
+    total = db.count("events", "status='posted'")
+    page_size = 12
+    pages_total = max(1, (total + page_size - 1) // page_size)
+    page = st.selectbox("Page", range(1, pages_total + 1), key="leader_events_page")
+    for e in public_events(limit=page_size, offset=(page - 1) * page_size):
         event_card(e, u, key="le")
 
 
 def leader_requests(u):
-    st.title("Event requests from students")
-    reqs = db.events("requested")
+    st.title("Student event requests")
+    total = db.count("events", "status='requested'")
+    page_size = 12
+    pages_total = max(1, (total + page_size - 1) // page_size)
+    page = st.selectbox("Page", range(1, pages_total + 1), key="leader_requests_page")
+    reqs = db.events("requested", limit=page_size, offset=(page - 1) * page_size)
     for e in reqs:
         with st.container(border=True, key=f"card_rq_{e['id']}"):
             c1, c2 = st.columns([1, 3])
@@ -697,13 +723,15 @@ if not user:
 
 if user["role"] == "leader":
     pages = {"Dashboard": leader_dashboard, "Events": leader_events,
-             "Post event": lambda u: (st.title("Post an event"), event_form(u, "post")),
-             "Event requests": leader_requests, "Profile": profile_page}
+             "Post event": lambda u: (st.title("Create event"), event_form(u, "post")),
+             "Event requests": leader_requests}
 else:
-    pages = {"Dashboard": student_dashboard, "Explore events": student_events, "Create group": create_group_page,
-             "Join groups": join_page, "My groups": my_groups_page, "Applications": applications_page, "Profile": profile_page}
-ICONS = {"Dashboard": "🏠", "Events": "📅", "Explore events": "📅", "Post event": "➕", "Event requests": "📬",
-         "Create group": "➕", "Join groups": "🔎", "My groups": "👥", "Applications": "▤", "Profile": "◉"}
+    pages = {"Dashboard": student_dashboard, "Explore events": student_events, "Join groups": join_page,
+             "Applications": applications_page, "Create group": create_group_page,
+             "My groups": my_groups_page, "Profile": profile_page}
+ICONS = {"Dashboard": "⌂", "Events": "▦", "Explore events": "▦", "Post event": "+",
+         "Event requests": "▤", "Create group": "+", "Join groups": "⌕",
+         "My groups": "◫", "Profile": "◉", "Applications": "▤"}
 
 choice = st.session_state.get("page", "Dashboard")
 if choice not in pages:
@@ -715,21 +743,20 @@ can_go_back = bool(history) or choice != "Dashboard"
 # Streamlit collapses its sidebar on narrow screens. These main-page controls
 # keep navigation and logout available on Android and other small screens.
 with st.container(key="teamup_top_nav"):
-    nav_back, nav_home, nav_theme, nav_logout = st.columns([1, 1, 1, 1])
+    nav_back, nav_home, nav_logout = st.columns([1, 1, 1])
     with nav_back:
         st.button("← Back", key="top_back", on_click=go_back,
                   disabled=not can_go_back, use_container_width=True)
     with nav_home:
         st.button("⌂ Home", key="top_home", on_click=go, args=("Dashboard",),
                   use_container_width=True)
-    with nav_theme:
-        st.toggle("Dark", key="dark_mode", help="Switch appearance")
     with nav_logout:
-        st.button("Log out", key="top_logout", on_click=logout,
+        st.button("🚪 Log out", key="top_logout", on_click=logout,
                   use_container_width=True)
 
 # Expander navigation is more dependable than a popover on mobile browsers.
 with st.expander("☰  Open navigation", expanded=False):
+    st.toggle("Dark appearance", key="dark_mode")
     nav_cols = st.columns(2)
     for index, p in enumerate(pages):
         with nav_cols[index % 2]:
