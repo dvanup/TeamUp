@@ -1,31 +1,182 @@
-/* Session-scoped dark palette. Layout and interaction states mirror light mode. */
-.stApp{background:#111827!important;color:#e8edf6!important}
-.stApp h1,.stApp h2,.stApp h3,.stApp h4,.stApp p,.stApp li,
-.stApp label,.stApp [data-testid="stWidgetLabel"],.stApp [data-testid="stCaptionContainer"],
-.stApp [data-testid="stMarkdownContainer"]{color:#e8edf6!important}
-.stApp .section p,.stApp .by,.stApp .foot,.stApp .hero p{color:#aab6c8!important}
-.stApp [class*="st-key-card"],.stApp [data-testid="stForm"],.stApp [data-testid="stMetric"],
-.stApp [data-testid="stExpander"],.stApp .feat,.stApp .mini,.stApp .empty,
-.stApp [class*="st-key-teamup_top_nav"]{background:#1b2638!important;border-color:#344258!important;color:#e8edf6!important}
-.stApp .banner{background:#233c61!important;border-color:#38557e!important}
-.stApp .banner h2,.stApp .banner p{color:#fff!important}
-.stApp input,.stApp textarea,.stApp [data-baseweb="select"]>div,
-.stApp [data-baseweb="input"]>div{background:#263449!important;color:#f5f7fb!important;border-color:#43536b!important}
-.stApp input::placeholder,.stApp textarea::placeholder{color:#aab6c8!important}
-.stApp [data-testid="stTabs"] button[role="tab"]{color:#c4cede!important}
-.stApp [data-testid="stTabs"] button[role="tab"][aria-selected="true"]{color:#fff!important}
-.stApp .stButton>button:enabled,.stApp .stFormSubmitButton>button:enabled{
- background:#263449!important;color:#edf2fa!important;border-color:#43536b!important
+/* Dark appearance overrides. Loaded when dark_mode is enabled in session state. */
+:root {
+  --tu-bg: #0B1120;
+  --tu-surface: #151E31;
+  --tu-surface-2: #1E293B;
+  --tu-border: #2E3A52;
+  --tu-text: #F1F5F9;
+  --tu-muted: #94A3B8;
+  --tu-subtle: #64748B;
+  --tu-primary: #6366F1;
+  --tu-primary-hover: #4F46E5;
+  --tu-primary-soft: rgba(99, 102, 241, 0.16);
+  --tu-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 4px 14px rgba(0, 0, 0, 0.22);
+  --tu-shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.4), 0 10px 24px rgba(0, 0, 0, 0.3);
 }
-.stApp .stButton>button[kind="primary"]:enabled,.stApp .stFormSubmitButton>button[kind="primary"]:enabled{
- background:#496fda!important;color:#fff!important;border-color:#496fda!important
+
+html, body, [data-testid="stAppViewContainer"], .stApp {
+  background-color: var(--tu-bg) !important;
+  color: var(--tu-text) !important;
 }
-.stApp [data-testid="stFileUploaderDropzone"]{background:#1b2638!important;border-color:#52627b!important}
-.stApp .chip{background:#263449!important;border-color:#465873!important;color:#d5deeb!important}
-.stApp .chip.have{background:#173e38!important;border-color:#236653!important;color:#a7e7d2!important}
-.stApp .badge{background:#2b394e!important;color:#d7e0ee!important}
-.stApp .empty{border-color:#43536b!important}
-.stApp [data-testid="stDialog"]{background:#1b2638!important;color:#edf2fa!important}
-.stApp [data-testid="stDialog"] button{color:#edf2fa!important}
-.stApp [data-testid="stImage"] img{background:#172235!important}
-.stApp [data-testid="stMetricValue"]{color:#9db5ff!important}
+
+.stApp [data-testid="stMarkdownContainer"],
+.stApp [data-testid="stMarkdownContainer"] p,
+.stApp [data-testid="stMarkdownContainer"] li,
+.stApp label,
+.stApp [data-testid="stWidgetLabel"],
+.stApp [data-testid="stWidgetLabel"] p,
+.stApp h1, .stApp h2, .stApp h3, .stApp h4 {
+  color: var(--tu-text) !important;
+}
+
+.stApp [data-testid="stCaptionContainer"],
+.stApp [data-testid="stCaptionContainer"] p,
+.stApp .tu-hero p,
+.stApp .tu-section p,
+.stApp .tu-banner p,
+.stApp .by,
+.stApp .tu-foot {
+  color: var(--tu-muted) !important;
+}
+
+.stApp [class*="st-key-card"],
+.stApp [data-testid="stForm"],
+.stApp [data-testid="stMetric"],
+.stApp [data-testid="stExpander"],
+.stApp .tu-banner,
+.stApp .tu-feat,
+.stApp .tu-step,
+.stApp .tu-preview-card,
+.stApp .tu-empty,
+.stApp [class*="st-key-teamup_top_nav"],
+.stApp [class*="st-key-mobile_menu_drawer"] {
+  background: var(--tu-surface) !important;
+  border-color: var(--tu-border) !important;
+  color: var(--tu-text) !important;
+}
+
+.stApp [class*="st-key-card"]:hover {
+  border-color: #475569 !important;
+}
+
+.stApp [data-testid="stMetricLabel"] p {
+  color: var(--tu-muted) !important;
+}
+
+.stApp [data-testid="stMetricValue"] {
+  color: var(--tu-text) !important;
+}
+
+.stApp input,
+.stApp textarea,
+.stApp [data-baseweb="select"] > div,
+.stApp [data-baseweb="input"] > div,
+.stApp [data-baseweb="base-input"] {
+  background: var(--tu-surface-2) !important;
+  color: #F8FAFC !important;
+  border-color: var(--tu-border) !important;
+}
+
+.stApp input::placeholder,
+.stApp textarea::placeholder {
+  color: #94A3B8 !important;
+  opacity: 1 !important;
+}
+
+.stApp [data-testid="stTabs"] button[role="tab"] {
+  color: #94A3B8 !important;
+}
+
+.stApp [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
+  color: #818CF8 !important;
+}
+
+.stApp .stButton > button:enabled,
+.stApp .stFormSubmitButton > button:enabled {
+  background: var(--tu-surface-2) !important;
+  color: #F1F5F9 !important;
+  border-color: var(--tu-border) !important;
+}
+
+.stApp .stButton > button:enabled:hover,
+.stApp .stFormSubmitButton > button:enabled:hover {
+  background: rgba(99, 102, 241, 0.16) !important;
+  border-color: #818CF8 !important;
+  color: #C7D2FE !important;
+}
+
+.stApp .stButton > button[kind="primary"]:enabled,
+.stApp .stButton > button[data-testid="stBaseButton-primary"]:enabled,
+.stApp .stFormSubmitButton > button[kind="primary"]:enabled,
+.stApp .stFormSubmitButton > button[data-testid="stBaseButton-primaryFormSubmit"]:enabled {
+  background: #4F46E5 !important;
+  border-color: #4F46E5 !important;
+  color: #FFFFFF !important;
+}
+
+.stApp .stButton > button[kind="primary"]:enabled:hover,
+.stApp .stFormSubmitButton > button[kind="primary"]:enabled:hover {
+  background: #6366F1 !important;
+  border-color: #6366F1 !important;
+  color: #FFFFFF !important;
+}
+
+[data-testid="stSidebar"] {
+  background: #090D16 !important;
+  border-right-color: #1E293B !important;
+}
+
+.stApp [data-testid="stFileUploaderDropzone"] {
+  background: var(--tu-surface-2) !important;
+  border-color: #475569 !important;
+}
+
+.stApp [data-testid="stDialog"],
+.stApp [data-testid="stPopoverBody"] {
+  background: var(--tu-surface) !important;
+  color: var(--tu-text) !important;
+}
+
+.stApp [data-testid="stDialog"] button {
+  color: var(--tu-text) !important;
+}
+
+.stApp [data-testid="stImage"] img {
+  background: var(--tu-surface-2) !important;
+  border-color: var(--tu-border) !important;
+}
+
+/* Dark mode semantic pills & chips */
+.stApp .hi,
+.stApp .s-Accepted,
+.stApp .chip.have {
+  background: rgba(16, 185, 129, 0.16) !important;
+  color: #6EE7B7 !important;
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+
+.stApp .mid,
+.stApp .s-Pending {
+  background: rgba(245, 158, 11, 0.16) !important;
+  color: #FCD34D !important;
+  border-color: rgba(245, 158, 11, 0.35) !important;
+}
+
+.stApp .s-Rejected {
+  background: rgba(239, 68, 68, 0.16) !important;
+  color: #FCA5A5 !important;
+  border-color: rgba(239, 68, 68, 0.35) !important;
+}
+
+.stApp .badge,
+.stApp .lo,
+.stApp .chip {
+  background: var(--tu-surface-2) !important;
+  color: #CBD5E1 !important;
+  border-color: var(--tu-border) !important;
+}
+
+.stApp [data-testid="stDataFrame"],
+.stApp [data-testid="stTable"] {
+  color: var(--tu-text) !important;
+}

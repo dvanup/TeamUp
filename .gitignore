@@ -1,9 +1,4 @@
 teamup.db
-*.db-journal
 venv/
-.venv/
 __pycache__/
-*.py[cod]
 .streamlit/secrets.toml
-.pytest_cache/
-.DS_Store

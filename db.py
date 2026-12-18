@@ -1,4 +1,4 @@
-"""TeamUp data layer: Neon PostgreSQL in production, SQLite for local development."""
+"""PostgreSQL (Neon) and SQLite data layer for TeamUp."""
 import hashlib
 import hmac
 import io
@@ -58,6 +58,7 @@ CREATE TABLE IF NOT EXISTS applications(
 
 # Additive indexes only: safe for existing Neon and SQLite databases.
 INDEXES = (
+    "CREATE INDEX IF NOT EXISTS idx_users_role ON users(role)",
     "CREATE INDEX IF NOT EXISTS idx_events_status_date ON events(status, date)",
     "CREATE INDEX IF NOT EXISTS idx_groups_owner_created ON groups(owner_id, created)",
     "CREATE INDEX IF NOT EXISTS idx_applications_group_status ON applications(group_id, status)",
@@ -204,6 +205,18 @@ def count(table, where="1=1", args=()):
     return row(f"SELECT COUNT(*) n FROM {table} WHERE {where}", args)["n"]
 
 
+def leader_stats():
+    """Fetch all leader dashboard counts in a single database round-trip."""
+    r = row(
+        "SELECT "
+        "(SELECT COUNT(*) FROM events WHERE status='posted') AS posted_events, "
+        "(SELECT COUNT(*) FROM events WHERE status='requested') AS requested_events, "
+        "(SELECT COUNT(*) FROM groups) AS total_groups, "
+        "(SELECT COUNT(*) FROM users WHERE role='student') AS total_students"
+    )
+    return dict(r) if r else {"posted_events": 0, "requested_events": 0, "total_groups": 0, "total_students": 0}
+
+
 # ---------- events ----------
 def add_event(title, category, date, venue, info, link, photo, status="posted", requested_by=None):
     return run("INSERT INTO events(title,category,date,venue,info,link,photo,status,requested_by) VALUES(?,?,?,?,?,?,?,?,?)",
@@ -256,24 +269,13 @@ def open_groups(uid, search="", limit=60, offset=0):
     return [dict(zip(g.keys(), g), my_status=statuses.get(g["id"])) for g in result]
 
 
-def pending_applications_for_owner(uid):
-    result = row("SELECT COUNT(*) AS n FROM applications a JOIN groups g ON g.id=a.group_id "
-                 "WHERE g.owner_id=? AND a.status='Pending'", (uid,))
-    return result["n"]
-
-
-def count_open_groups(uid, search=""):
-    sql = "SELECT COUNT(*) AS n FROM groups g WHERE g.owner_id<>?"
-    args = [uid]
-    if search:
-        sql += " AND (LOWER(g.title) LIKE LOWER(?) OR LOWER(g.skills) LIKE LOWER(?) OR LOWER(COALESCE(g.kind,'')) LIKE LOWER(?))"
-        term = f"%{search.strip()}%"
-        args.extend([term, term, term])
-    return row(sql, tuple(args))["n"]
-
-
 def my_groups(uid, limit=60, offset=0):
     return rows(_G + "WHERE g.owner_id=? ORDER BY g.created DESC LIMIT ? OFFSET ?", (uid, limit, offset))
+
+
+def all_groups_overview(limit=30, offset=0):
+    """Fetch student groups for leader overview (read-only)."""
+    return rows(_G + "ORDER BY g.created DESC LIMIT ? OFFSET ?", (limit, offset))
 
 
 def delete_group(gid):
