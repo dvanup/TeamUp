@@ -57,7 +57,7 @@ _base_dir = Path(__file__).parent
 _theme_css = (_base_dir / "style.css").read_text(encoding="utf-8")
 if st.session_state["dark_mode"]:
     _theme_css += "\n" + (_base_dir / "dark_theme.css").read_text(encoding="utf-8")
-st.html(f"<style>{_theme_css}</style>")
+st.markdown(f"<style>{_theme_css}</style>", unsafe_allow_html=True)
 
 
 # ---------------- session & theme helpers ----------------
@@ -356,12 +356,9 @@ def apply_form(g, user, key):
 
 # ---------------- logged-out pages ----------------
 def landing():
-    with st.container(key="teamup_landing_top"):
-        top_left, top_right = st.columns([6, 1.4])
-        with top_left:
-            st.html('<div style="display:flex;align-items:center;gap:0.55rem;"><span class="brand-mark">T</span><strong style="font-size:1.15rem;">TeamUp</strong></div>')
-        with top_right:
-            theme_toggle("landing_dark_mode")
+    with st.container(key="teamup_landing_top", horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
+        st.html('<div style="display:flex;align-items:center;gap:0.55rem;"><span class="brand-mark">T</span><strong style="font-size:1.15rem;">TeamUp</strong></div>')
+        theme_toggle("landing_dark_mode")
 
     left, right = st.columns([1.15, 1], gap="large")
     with left:
@@ -976,17 +973,12 @@ if choice not in pages:
 history = st.session_state.get("_page_history", [])
 can_go_back = bool(history) or choice != "Dashboard"
 
-# Persistent top navigation bar: always accessible on mobile (360px-430px), tablet, and desktop.
-with st.container(key="teamup_top_nav"):
-    nav_back, nav_home, nav_menu, nav_logout = st.columns([1, 1, 1, 1])
-    with nav_back:
-        st.button("Back", key="top_back", icon=":material/arrow_back:", on_click=go_back, disabled=not can_go_back, width="stretch")
-    with nav_home:
-        st.button("Home", key="top_home", icon=":material/home:", on_click=go, args=("Dashboard",), width="stretch")
-    with nav_menu:
-        st.button("Menu", key="top_menu", icon=":material/menu:", on_click=toggle_mobile_menu, width="stretch")
-    with nav_logout:
-        st.button("Log out", key="top_logout", icon=":material/logout:", on_click=logout, width="stretch")
+# Persistent top navigation bar: native responsive flex wraps cleanly on mobile (360px-430px).
+with st.container(key="teamup_top_nav", horizontal=True, wrap=True, horizontal_alignment="distribute", gap="xsmall"):
+    st.button("Back", key="top_back", icon=":material/arrow_back:", on_click=go_back, disabled=not can_go_back)
+    st.button("Home", key="top_home", icon=":material/home:", on_click=go, args=("Dashboard",))
+    st.button("Menu", key="top_menu", icon=":material/menu:", on_click=toggle_mobile_menu)
+    st.button("Log out", key="top_logout", icon=":material/logout:", on_click=logout)
 
 if st.session_state.get("_mobile_menu_open", False):
     with st.container(key="mobile_menu_drawer"):

@@ -35,13 +35,14 @@ header[data-testid="stHeader"] {
   background: transparent !important;
 }
 
+[data-testid="stMainBlockContainer"],
 .block-container {
   width: 100%;
   max-width: 1120px;
-  padding-top: 4.1rem;
-  padding-bottom: 3.5rem;
-  padding-left: clamp(0.75rem, 3vw, 2rem);
-  padding-right: clamp(0.75rem, 3vw, 2rem);
+  padding-top: 4.25rem !important;
+  padding-bottom: 3.5rem !important;
+  padding-left: clamp(0.75rem, 3vw, 2rem) !important;
+  padding-right: clamp(0.75rem, 3vw, 2rem) !important;
 }
 
 h1, h2, h3, h4 {
@@ -655,50 +656,16 @@ h3, h4 {
   background: var(--tu-surface);
   border: 1px solid var(--tu-border);
   border-radius: 14px;
-  padding: 0.5rem;
+  padding: 0.5rem 0.6rem;
   margin-bottom: 1rem;
   box-shadow: var(--tu-shadow);
 }
 
-[class*="st-key-teamup_top_nav"] [data-testid="stHorizontalBlock"] {
-  display: flex !important;
-  flex-wrap: nowrap !important;
-  align-items: center !important;
-  gap: 0.45rem !important;
-}
-
-[class*="st-key-teamup_top_nav"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
-[class*="st-key-teamup_top_nav"] [data-testid="stHorizontalBlock"] > [data-testid="column"] {
-  min-width: 0 !important;
-  flex: 1 1 0 !important;
-  width: auto !important;
-}
-
 [class*="st-key-teamup_top_nav"] .stButton > button {
-  min-height: 2.6rem !important;
-  padding: 0.35rem 0.6rem !important;
+  min-height: 2.65rem !important;
+  padding: 0.4rem 0.85rem !important;
   font-size: 0.86rem !important;
   white-space: nowrap !important;
-}
-
-[class*="st-key-teamup_landing_top"] [data-testid="stHorizontalBlock"] {
-  display: flex !important;
-  flex-wrap: nowrap !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-}
-
-[class*="st-key-teamup_landing_top"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:first-child,
-[class*="st-key-teamup_landing_top"] [data-testid="stHorizontalBlock"] > [data-testid="column"]:first-child {
-  flex: 1 1 auto !important;
-  min-width: 0 !important;
-}
-
-[class*="st-key-teamup_landing_top"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:last-child,
-[class*="st-key-teamup_landing_top"] [data-testid="stHorizontalBlock"] > [data-testid="column"]:last-child {
-  flex: 0 0 auto !important;
-  min-width: fit-content !important;
-  width: auto !important;
 }
 
 [class*="st-key-mobile_menu_drawer"] {
@@ -727,8 +694,9 @@ h3, h4 {
 
 /* Responsive Breakpoints: Tablet & Mobile (360px - 768px) */
 @media (max-width: 768px) {
+  [data-testid="stMainBlockContainer"],
   .block-container {
-    padding-top: 3.75rem !important;
+    padding-top: 3.85rem !important;
     padding-bottom: 2.5rem !important;
   }
 
@@ -749,23 +717,9 @@ h3, h4 {
     width: 100% !important;
   }
 
-  /* 2x2 comfortable touch grid for top nav on mobile (360px - 640px) */
-  [class*="st-key-teamup_top_nav"] [data-testid="stHorizontalBlock"] {
-    flex-wrap: wrap !important;
-    gap: 0.4rem !important;
-  }
-
-  [class*="st-key-teamup_top_nav"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
-  [class*="st-key-teamup_top_nav"] [data-testid="stHorizontalBlock"] > [data-testid="column"] {
-    min-width: calc(50% - 0.25rem) !important;
-    max-width: calc(50% - 0.25rem) !important;
-    flex: 1 1 calc(50% - 0.25rem) !important;
-    width: calc(50% - 0.25rem) !important;
-  }
-
   [class*="st-key-teamup_top_nav"] .stButton > button {
-    padding: 0.4rem 0.5rem !important;
-    font-size: 0.84rem !important;
+    padding: 0.4rem 0.65rem !important;
+    font-size: 0.83rem !important;
     min-height: 2.65rem !important;
   }
 
@@ -796,6 +750,7 @@ h3, h4 {
 }
 
 @media (max-width: 430px) {
+  [data-testid="stMainBlockContainer"],
   .block-container {
     padding-left: 0.65rem !important;
     padding-right: 0.65rem !important;
@@ -813,7 +768,7 @@ h3, h4 {
   }
 
   [class*="st-key-teamup_top_nav"] .stButton > button {
-    font-size: 0.82rem !important;
-    padding: 0.35rem 0.4rem !important;
+    font-size: 0.8rem !important;
+    padding: 0.35rem 0.55rem !important;
   }
 }
