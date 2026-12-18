@@ -356,11 +356,12 @@ def apply_form(g, user, key):
 
 # ---------------- logged-out pages ----------------
 def landing():
-    top_left, top_right = st.columns([6, 1.4])
-    with top_left:
-        st.html('<div style="display:flex;align-items:center;gap:0.55rem;"><span class="brand-mark">T</span><strong style="font-size:1.15rem;">TeamUp</strong></div>')
-    with top_right:
-        theme_toggle("landing_dark_mode")
+    with st.container(key="teamup_landing_top"):
+        top_left, top_right = st.columns([6, 1.4])
+        with top_left:
+            st.html('<div style="display:flex;align-items:center;gap:0.55rem;"><span class="brand-mark">T</span><strong style="font-size:1.15rem;">TeamUp</strong></div>')
+        with top_right:
+            theme_toggle("landing_dark_mode")
 
     left, right = st.columns([1.15, 1], gap="large")
     with left:

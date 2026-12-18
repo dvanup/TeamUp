@@ -38,7 +38,7 @@ header[data-testid="stHeader"] {
 .block-container {
   width: 100%;
   max-width: 1120px;
-  padding-top: 1rem;
+  padding-top: 4.1rem;
   padding-bottom: 3.5rem;
   padding-left: clamp(0.75rem, 3vw, 2rem);
   padding-right: clamp(0.75rem, 3vw, 2rem);
@@ -562,19 +562,23 @@ h3, h4 {
   color: var(--tu-muted);
   border: 1px solid var(--tu-border);
   border-radius: 9999px;
-  padding: 0.14rem 0.65rem;
-  margin: 0 0.3rem 0.3rem 0;
+  padding: 0.16rem 0.65rem;
+  margin: 0 0.3rem 0.35rem 0;
   font-size: 0.78rem;
   font-weight: 600;
+  line-height: 1.4;
+  vertical-align: middle;
 }
 
 .pill {
   display: inline-block;
   border-radius: 9999px;
-  padding: 0.14rem 0.65rem;
-  margin: 0 0.3rem 0.3rem 0;
+  padding: 0.16rem 0.65rem;
+  margin: 0 0.3rem 0.35rem 0;
   font-size: 0.78rem;
   font-weight: 600;
+  line-height: 1.4;
+  vertical-align: middle;
 }
 
 .hi { background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; }
@@ -587,11 +591,13 @@ h3, h4 {
 
 .chip {
   display: inline-block;
-  padding: 0.14rem 0.65rem;
-  margin: 0.15rem 0.25rem 0.15rem 0;
+  padding: 0.16rem 0.65rem;
+  margin: 0.15rem 0.25rem 0.2rem 0;
   border-radius: 9999px;
   font-size: 0.8rem;
   font-weight: 500;
+  line-height: 1.4;
+  vertical-align: middle;
   border: 1px dashed #CBD5E1;
   color: var(--tu-muted);
   background: var(--tu-surface-2);
@@ -649,8 +655,8 @@ h3, h4 {
   background: var(--tu-surface);
   border: 1px solid var(--tu-border);
   border-radius: 14px;
-  padding: 0.45rem 0.55rem;
-  margin-bottom: 0.85rem;
+  padding: 0.5rem;
+  margin-bottom: 1rem;
   box-shadow: var(--tu-shadow);
 }
 
@@ -658,31 +664,59 @@ h3, h4 {
   display: flex !important;
   flex-wrap: nowrap !important;
   align-items: center !important;
-  gap: 0.4rem !important;
+  gap: 0.45rem !important;
 }
 
+[class*="st-key-teamup_top_nav"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
 [class*="st-key-teamup_top_nav"] [data-testid="stHorizontalBlock"] > [data-testid="column"] {
   min-width: 0 !important;
   flex: 1 1 0 !important;
+  width: auto !important;
 }
 
 [class*="st-key-teamup_top_nav"] .stButton > button {
-  min-height: 2.55rem !important;
-  padding: 0.35rem 0.5rem !important;
-  font-size: 0.84rem !important;
+  min-height: 2.6rem !important;
+  padding: 0.35rem 0.6rem !important;
+  font-size: 0.86rem !important;
+  white-space: nowrap !important;
+}
+
+[class*="st-key-teamup_landing_top"] [data-testid="stHorizontalBlock"] {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+}
+
+[class*="st-key-teamup_landing_top"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:first-child,
+[class*="st-key-teamup_landing_top"] [data-testid="stHorizontalBlock"] > [data-testid="column"]:first-child {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+
+[class*="st-key-teamup_landing_top"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:last-child,
+[class*="st-key-teamup_landing_top"] [data-testid="stHorizontalBlock"] > [data-testid="column"]:last-child {
+  flex: 0 0 auto !important;
+  min-width: fit-content !important;
+  width: auto !important;
 }
 
 [class*="st-key-mobile_menu_drawer"] {
   background: var(--tu-surface);
   border: 1px solid var(--tu-border);
   border-radius: 14px;
-  padding: 0.75rem;
+  padding: 0.85rem;
   margin-bottom: 1rem;
   box-shadow: var(--tu-shadow);
 }
 
 [data-testid="stHorizontalBlock"] {
   gap: clamp(0.5rem, 1.5vw, 1rem);
+}
+
+.stApp p, .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp li {
+  overflow-wrap: break-word;
+  word-wrap: break-word;
 }
 
 [data-testid="stDataFrame"],
@@ -694,7 +728,7 @@ h3, h4 {
 /* Responsive Breakpoints: Tablet & Mobile (360px - 768px) */
 @media (max-width: 768px) {
   .block-container {
-    padding-top: 0.55rem !important;
+    padding-top: 3.75rem !important;
     padding-bottom: 2.5rem !important;
   }
 
@@ -705,35 +739,42 @@ h3, h4 {
 
   [data-testid="stHorizontalBlock"] {
     flex-wrap: wrap !important;
+    gap: 0.65rem !important;
   }
 
+  [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
   [data-testid="stHorizontalBlock"] > [data-testid="column"] {
-    min-width: min(100%, 260px) !important;
+    min-width: 100% !important;
     flex: 1 1 100% !important;
+    width: 100% !important;
   }
 
+  /* 2x2 comfortable touch grid for top nav on mobile (360px - 640px) */
   [class*="st-key-teamup_top_nav"] [data-testid="stHorizontalBlock"] {
-    flex-wrap: nowrap !important;
-    gap: 0.3rem !important;
+    flex-wrap: wrap !important;
+    gap: 0.4rem !important;
   }
 
+  [class*="st-key-teamup_top_nav"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
   [class*="st-key-teamup_top_nav"] [data-testid="stHorizontalBlock"] > [data-testid="column"] {
-    min-width: 0 !important;
-    flex: 1 1 0 !important;
-    width: 0 !important;
+    min-width: calc(50% - 0.25rem) !important;
+    max-width: calc(50% - 0.25rem) !important;
+    flex: 1 1 calc(50% - 0.25rem) !important;
+    width: calc(50% - 0.25rem) !important;
   }
 
   [class*="st-key-teamup_top_nav"] .stButton > button {
-    padding: 0.35rem 0.25rem !important;
-    font-size: 0.78rem !important;
+    padding: 0.4rem 0.5rem !important;
+    font-size: 0.84rem !important;
+    min-height: 2.65rem !important;
   }
 
   [data-testid="stMetric"] {
-    padding: 0.8rem 0.9rem !important;
+    padding: 0.85rem 0.95rem !important;
   }
 
   [data-testid="stMetricValue"] {
-    font-size: 1.35rem !important;
+    font-size: 1.4rem !important;
   }
 
   [data-testid="stSidebar"] {
@@ -756,14 +797,14 @@ h3, h4 {
 
 @media (max-width: 430px) {
   .block-container {
-    padding-left: 0.6rem !important;
-    padding-right: 0.6rem !important;
+    padding-left: 0.65rem !important;
+    padding-right: 0.65rem !important;
   }
 
   .stButton > button,
   .stFormSubmitButton > button {
     padding: 0.45rem 0.65rem !important;
-    font-size: 0.85rem !important;
+    font-size: 0.86rem !important;
   }
 
   [data-testid="stTabs"] button[role="tab"] {
@@ -772,7 +813,7 @@ h3, h4 {
   }
 
   [class*="st-key-teamup_top_nav"] .stButton > button {
-    font-size: 0.74rem !important;
-    padding: 0.3rem 0.15rem !important;
+    font-size: 0.82rem !important;
+    padding: 0.35rem 0.4rem !important;
   }
 }
