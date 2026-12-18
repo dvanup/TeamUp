@@ -22,9 +22,16 @@ html, body, [data-testid="stAppViewContainer"], .stApp {
   color: var(--tu-text) !important;
 }
 
-.stApp, .stApp p, .stApp label, .stApp input, .stApp textarea, .stApp button,
-.stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp li, .stApp span {
+.stApp, .stApp p, .stApp input, .stApp textarea,
+.stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp li {
   font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* Preserve Material Symbols font for all Streamlit icons */
+[data-testid="stIconMaterial"],
+.material-symbols-rounded,
+.material-symbols-outlined {
+  font-family: 'Material Symbols Rounded', 'Material Symbols Outlined', sans-serif !important;
 }
 
 #MainMenu, footer, [data-testid="stDecoration"] {
@@ -67,17 +74,17 @@ h3, h4 {
   line-height: 1.35 !important;
 }
 
-/* Text contrast in light mode */
-.stApp [data-testid="stMarkdownContainer"],
-.stApp [data-testid="stMarkdownContainer"] p,
-.stApp [data-testid="stWidgetLabel"],
-.stApp [data-testid="stWidgetLabel"] p,
-.stApp label {
+/* Text contrast in light mode (scoped to main content so dark sidebar stays readable) */
+[data-testid="stMain"] [data-testid="stMarkdownContainer"],
+[data-testid="stMain"] [data-testid="stMarkdownContainer"] p,
+[data-testid="stMain"] [data-testid="stWidgetLabel"],
+[data-testid="stMain"] [data-testid="stWidgetLabel"] p,
+[data-testid="stMain"] label {
   color: var(--tu-text) !important;
 }
 
-.stApp [data-testid="stCaptionContainer"],
-.stApp [data-testid="stCaptionContainer"] p {
+[data-testid="stMain"] [data-testid="stCaptionContainer"],
+[data-testid="stMain"] [data-testid="stCaptionContainer"] p {
   color: var(--tu-muted) !important;
 }
 
@@ -87,7 +94,10 @@ h3, h4 {
   border-right: 1px solid #1E293B !important;
 }
 
-[data-testid="stSidebar"] * {
+[data-testid="stSidebar"] *,
+[data-testid="stSidebar"] label,
+[data-testid="stSidebar"] [data-testid="stWidgetLabel"],
+[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p {
   color: #E2E8F0 !important;
 }
 
